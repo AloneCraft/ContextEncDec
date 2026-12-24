@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ContextEncDec/ContextEncDec.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ContextEncDec.Probe/ContextEncDec.Probe.csproj" />
+    <Project Path="tests/ContextEncDec.Tests/ContextEncDec.Tests.csproj" />
+  </Folder>
+</Solution>

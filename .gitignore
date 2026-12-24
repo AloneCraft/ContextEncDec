@@ -1,0 +1,14 @@
+bin/
+obj/
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+TestResults/
+artifacts/
+*.nupkg
+*.binlog
+__pycache__/
+*.pyc
+.DS_Store
