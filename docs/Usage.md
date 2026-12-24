@@ -1,11 +1,10 @@
 # ContextEncDec の使い方
 
-文脈に応じて縮める書き方と、MemoryPack・ApexPack・Stream への組み込み方をまとめる。
+自分で定義した文脈で値を縮め、MemoryPack・ApexPack・Stream で書く方法をまとめる。
 はじめて読む人は、先に [やさしい説明書](Guide.md) を読むとよい。仕組みと決まりごとは [仕様書](Specification.md) にある。
 
 > **状態**: ライブラリはまだ実装していない。
 > **[確認済み]** の付いたコードは、試作(.NET 10)でそのままビルドして動かした。
-> **[設計]** の付いたものは、これから作る部分の案で、まだ動かない。
 
 ## 1. 文脈とは
 
@@ -14,7 +13,7 @@
 
 手がかりにできるのは、**読む側もその時点でもう知っている値**だけである。
 
-| 手がかり | 例 | 書き方(4.2 節) |
+| 手がかり | 例 | 書き方(3.2 節) |
 | --- | --- | --- |
 | 同じレコードで先に書いた項目 | 国 → 通貨 | `context: (int)country` |
 | 直前のレコードの同じ項目 | 前の国 → 今の国 | `context: _prevCountry.Value` |
@@ -30,95 +29,28 @@
 | 文脈なしで符号化 | 2,556 バイト |
 | 文脈ありで符号化 | 500 バイト |
 
-項目どうしの関係が強いデータなので、よく縮む。実データでの値は [仕様書 15 章](Specification.md#15-性能) を参照。
+項目どうしの関係が強いデータなので、よく縮む。実データでの値は [仕様書 14 章](Specification.md#14-性能) を参照。
 
-## 2. 4 つの使い方
+## 2. 使う流れ
 
-| 使い方 | 向いている場面 | 状態 |
-| --- | --- | --- |
-| A. 属性だけ付ける | 普通はこれ。文脈は、属性で指定するか、道具で見本から決める | [設計] |
-| B. 文脈を手で書く | 関係をよく知っていて、細かく決めたい | [確認済み] |
-| C. 符号化器を直接使う | 独自の形式を作る | [確認済み] |
-| D. ファイルを形式ごとに縮める | XML、C#、x86 などのファイルをそのまま縮める | [設計] |
+1. 縮めたい型の文脈を、クラスに書く(3 章)。
+2. `Verify` で書き間違いを探し、`Measure` で大きさを比べる(3.4、3.7 節)。
+3. 書き込み先を選んで組み込む(4 章)。
 
-A が作るコードは B と同じ形になる。B を読めば、A の中身もわかる。
-ただし A には、定義にない `enum` の値なども書ける逃げ道が既定で付く。そのため、バイト列は手書きの B と同じにならない。
+| 書き込み先 | やること |
+| --- | --- |
+| MemoryPack | 縮めたいメンバーに `[ContextPack<…>]` を付ける |
+| ApexPack | 縮めたいメンバーに `[Formatter(…)]` を付ける |
+| Stream | `ContextStreamWriter` に、書いたクラスを渡す |
 
-## 3. A: 属性だけ付ける [設計]
+4. 数件しかない小さいデータなら、見本で先に覚えさせる(5 章)。
 
-```csharp
-[ContextCodable]
-public partial record Sale
-{
-    public int Id { get; set; }
-    public Country Country { get; set; }
-    public Currency Currency { get; set; }
-    public string Item { get; set; } = "";
-    public int Price { get; set; }
-}
-```
-
-これで `SaleContext` が作られる。使い方は B とまったく同じ。
-**この段階では、項目どうしの手がかりはまだ付かない。** 大きさは「文脈なし」に近い。次の 2 つのどちらかで手がかりを足す。
-
-```csharp
-var context = new ListContext<Sale, SaleContext>();
-byte[] bytes = ContextCoder.Encode(sales, context);
-List<Sale> back = ContextCoder.Decode(bytes, context);
-```
-
-### 手がかりを指定する
-
-関係を知っている項目には、属性で書ける。知らなければ、次の「自動で見つける」を使う。
-
-```csharp
-[ContextCodable]
-public partial record Sale
-{
-    [Delta]                          public int Id { get; set; }            // 直前との差
-    [DependsOnPrevious]              public Country Country { get; set; }   // 前の国
-    [DependsOn(nameof(Country))]     public Currency Currency { get; set; } // 国
-                                     public string Item { get; set; } = "";
-    [Delta(Per = nameof(Item))]      public int Price { get; set; }         // 同じ商品の前回価格との差
-}
-```
-
-### 手がかりを自動で見つける
-
-`ctxenc` という道具が、見本データから手がかりを探す。結果は計画ファイル(`Sale.ctxplan.json`)になる。
-計画ファイルはリポジトリに入れて固定する。
-
-```powershell
-ctxenc init --type Demo.Sale --assembly bin/Debug/net10.0/App.dll --out Sale.ctxplan.json
-```
-
-```powershell
-ctxenc learn Sale.ctxplan.json --samples sales.jsonl
-```
-
-XSD があれば、値の範囲や選択肢をそこから読み取る。C# の型は作らないので、先に用意しておく。
-
-```powershell
-ctxenc init --xsd order.xsd --element order --type Demo.Order --assembly bin/Debug/net10.0/App.dll --out Order.ctxplan.json
-```
-
-AI の案を試すこともできる。AI に渡すのは統計だけで、データの中身は渡さない。
-案を採用するかは、AI ではなく**実際に縮んだかどうか**で決まる。
-
-```powershell
-ctxenc stats Sale.ctxplan.json --samples sales.jsonl --out stats-for-ai.json
-```
-
-```powershell
-ctxenc try Sale.ctxplan.json --proposals proposals.json --samples sales.jsonl
-```
-
-## 4. B: 文脈を手で書く [確認済み]
+## 3. 文脈を書く [確認済み]
 
 `ContextModel<T>` を継承して、`Code` を 1 つ書く。**符号化と復号を同じ関数で書く**のが特徴である。
 別々に書くと手順がずれやすく、ずれると読めなくなるためである。
 
-### 4.1 完成形
+### 3.1 完成形
 
 縮める型を用意する。この型に属性は要らない。
 
@@ -195,7 +127,7 @@ public sealed class SaleContext : ContextModel<Sale>
 }
 ```
 
-使うときは次のように書く。
+まず、これだけで動きと大きさを確かめる。
 
 ```csharp
 var context = new ListContext<Sale, SaleContext>();
@@ -203,7 +135,10 @@ byte[] bytes = ContextCoder.Encode(sales, context);
 List<Sale> back = ContextCoder.Decode(bytes, context);
 ```
 
-### 4.2 1 つの関数で両方できる理由
+`ContextCoder` は確認用である。保存や通信には、4 章の書き込み先を使う。
+`context` は使い回す。作り直すと、そのたびに表の確保が起きる。同じ `context` を複数のスレッドで同時に使ってはいけない。
+
+### 3.2 1 つの関数で両方できる理由
 
 `Code(ref c, 値, context)` は、向きによって次のように動く。
 
@@ -224,7 +159,7 @@ List<Sale> back = ContextCoder.Decode(bytes, context);
 
 `context: (int)v.Country` と書いてしまうと、復号のときだけ JP の表を引き、正しく読めない。
 
-### 4.3 守ること
+### 3.3 守ること
 
 1. **文脈、差の基準、覚える値は、`Code` が返した値だけで決める。** `v` を使わない。
 2. **次のレコードへ持ち越す値は、`Keep` か `KeepMap` で宣言する。** 1 通ごとに自動で初期値へ戻る。普通のフィールドに置くと、戻し忘れで読めなくなる。配列や `List` を覚えたときは、中身を書き換えず、新しいものに差し替える。
@@ -233,9 +168,9 @@ List<Sale> back = ContextCoder.Decode(bytes, context);
 5. **復号のとき、`v` の参照型メンバーは `null` である。** `v.Items.Count` のように中へ入る前に、`TCoder.IsDecoding` を見る。`T` が抽象クラスやインターフェースなら、`v` 自体が `null` になる。
 6. **負になり得る値は `CodeSigned` で書く。** `Code` でも読み戻せるが、とても大きくなる。
 7. **乱数、現在時刻、`GetHashCode()`、浮動小数の計算を文脈に使わない。** 環境で変わる値だと、別の PC や、起動し直したアプリで読めない。
-8. **中身を変えたら `Plan` の番号を増やす。** `Child` で登録した子を変えたときも、親の番号を増やす。4.6 節に書く。
+8. **中身を変えたら `Plan` の番号を増やす。** `Child` で登録した子を変えたときも、親の番号を増やす。3.6 節に書く。
 
-### 4.4 書き間違いを見つける
+### 3.4 書き間違いを見つける
 
 試験で必ず `Verify` を呼ぶ。最後の引数には、値が等しいかを調べる関数を渡す。
 
@@ -266,10 +201,10 @@ ContextCoder.Verify(sales, context, (a, b) => a.SequenceEqual(b));
 ContextCoder.Verify(sales, context, (a, b) => JsonSerializer.Serialize(a) == JsonSerializer.Serialize(b));
 ```
 
-**`Verify` で見つからないもの**もある。4.3 節の 6、7、8 と、`Reserve` の呼び忘れである。
+**`Verify` で見つからないもの**もある。3.3 節の 6、7、8 と、`Reserve` の呼び忘れである。
 7 と 8 は、バイト列をファイルに保存しておき、毎回の試験で、起動し直したアプリから読んで確かめる。
 
-### 4.5 場面別の書き方
+### 3.5 場面別の書き方
 
 コードの上半分はコンストラクターに、下半分は `Code` の中に書く。
 
@@ -365,7 +300,7 @@ return TCoder.IsDecoding ? new Address(city, zip) : v;
 | `Guid` | 予想できないので、4 つの `uint` に分けて `c.Raw(値, 32)` で書く |
 | 辞書 | 配列と同じ。件数、`Reserve`、鍵と値の組の順に書く |
 
-### 4.6 書き方を変えるとき
+### 3.6 書き方を変えるとき
 
 項目、順番、文脈、事前学習のどれを変えても、古いデータはそのままでは読めない。
 番号を増やし、古いモデルを消さずに残す。
@@ -388,14 +323,14 @@ public override ContextModel<Sale>? ForPlan(byte plan)
 ```
 
 MemoryPack、ApexPack、Stream では、データに書かれた番号を見て、古いモデルが自動で選ばれる。
-`ContextCoder.Encode` の出力には番号が入らない。保存するなら、番号を自分で付ける。
+`ContextCoder.Encode` の出力には番号が入らないので、保存には使わない。
 
 - **増やし忘れに注意する。** MemoryPack と ApexPack の中では見つからず、例外なしに違う値が出ることがある。古いバイト列を保存しておき、毎回の試験で読んで確かめる。
 - **書かれるのは、いちばん外側のモデルの番号だけである。** `Child` で登録した子の `Plan` と `ForPlan` は使われない。子を変えたら親の番号を増やし、親の `ForPlan` で、古い子を持つ古い親を返す。
-- **一覧(`ListContext`)は、要素のモデルの番号を引き継ぐ。** 要素のモデルだけ直せばよい。事前学習を使う場合は 7 章の書き方にする。
+- **一覧(`ListContext`)は、要素のモデルの番号を引き継ぐ。** 要素のモデルだけ直せばよい。事前学習を使う場合は 5 章の書き方にする。
 - **別のアプリとやり取りするなら、読む側を先に配る。** 番号 1 で書き続けながら `ForPlan(2)` も返す版を、全員に配る。届いてから、番号 2 で書き始める。
 
-### 4.7 表の選び方
+### 3.7 表の選び方
 
 | 型と宣言 | 使う値 | 文脈 1 つあたりの表の大きさ |
 | --- | --- | --- |
@@ -412,90 +347,9 @@ MemoryPack、ApexPack、Stream では、データに書かれた番号を見て�
 double bits = ContextCoder.Measure(sales, context);   // 書いたときの大きさ(ビット)
 ```
 
-## 5. C: 符号化器を直接使う [確認済み]
+## 4. 組み込む [確認済み]
 
-符号化と復号を別々に書く例。直前の 1 バイトを手がかりにして、バイト列を書く。
-
-```csharp
-// using System.Buffers;
-public static byte[] Encode(ReadOnlySpan<byte> text)
-{
-    var output = new ArrayBufferWriter<byte>();
-    var hi = new Cdf16[256]; var lo = new Cdf16[256 * 16];
-    Array.Fill(hi, Cdf16.Uniform()); Array.Fill(lo, Cdf16.Uniform());
-
-    var e = new RangeEncoder<BufferSink<ArrayBufferWriter<byte>>>(new(ref output));
-    int prev = 0;                                            // 文脈 = 直前の 1 バイト
-    foreach (byte b in text)
-    {
-        e.Symbol(b >> 4, ref hi[prev]);                      // 上位 4 ビット
-        e.Symbol(b & 15, ref lo[prev * 16 + (b >> 4)]);      // 下位 4 ビット。上位も手がかりにする
-        prev = b;
-    }
-    e.Finish();                                              // 必ず呼ぶ。忘れると、たまっていた分が失われる
-    return output.WrittenSpan.ToArray();
-}
-
-public static byte[] Decode(ReadOnlySpan<byte> input, int length)
-{
-    var text = new byte[length];
-    var hi = new Cdf16[256]; var lo = new Cdf16[256 * 16];
-    Array.Fill(hi, Cdf16.Uniform()); Array.Fill(lo, Cdf16.Uniform());
-
-    var d = new RangeDecoder(input);
-    int prev = 0;                                            // 符号化側と同じ手順で同じ文脈を作る
-    for (int i = 0; i < length; i++)
-    {
-        int h = d.Symbol(0, ref hi[prev]);                   // 渡した 0 は無視される
-        int b = h << 4 | d.Symbol(0, ref lo[prev * 16 + h]);
-        text[i] = (byte)b;
-        prev = b;
-    }
-    d.Finish();                                              // 使ったバイト数を返す。切れた入力は、たいてい例外になる
-    return text;
-}
-```
-
-末尾が 1〜2 バイトだけ切れた入力は、まれに例外にならず、違う値が返る。確実に知るには、外側に長さか検査値を付ける。
-
-使える操作は 3 つだけである。
-
-| 操作 | 書けるもの |
-| --- | --- |
-| `Bit(値, ref BitModel)` | 0 か 1 |
-| `Symbol(値, ref Cdf16)` | 0〜15 |
-| `Raw(値, ビット数)` | 予想できない値をそのまま。32 ビットまで |
-
-## 6. 書き込み先と組み込み [確認済み]
-
-### 6.1 配列、`IBufferWriter<byte>`、`PipeWriter`
-
-```csharp
-// using System.Buffers;
-var context = new ListContext<Sale, SaleContext>();
-
-byte[] bytes = ContextCoder.Encode(sales, context);          // 配列で受け取る
-
-var output = new ArrayBufferWriter<byte>();
-ContextCoder.Encode(ref output, sales, context);             // 書き込み先へ直接書く。途中の配列は作らない
-
-List<Sale> back = ContextCoder.Decode(bytes, context);
-List<Sale> first = ContextCoder.Decode(bytes, context, out int used);   // 使ったバイト数も受け取る
-```
-
-`PipeWriter` は、変数に取ってから渡す。`FlushAsync` を呼ぶまで、相手には届かない。
-
-```csharp
-// using System.IO.Pipelines;
-PipeWriter pipeWriter = pipe.Writer;
-ContextCoder.Encode(ref pipeWriter, sales, context);
-await pipeWriter.FlushAsync();
-```
-
-`context` は使い回す。作り直すと、そのたびに表の確保が起きる。
-同じ `context` を複数のスレッドで同時に使ってはいけない。Stream に渡したモデルは、書き終わるか読み終わるまで、同じスレッドでもほかに使わない。
-
-### 6.2 MemoryPack
+### 4.1 MemoryPack
 
 メンバーに属性を 1 つ付ける。ほかのメンバーは、いつもの MemoryPack の形のままになる。
 
@@ -518,7 +372,7 @@ byte[] bytes = MemoryPackSerializer.Serialize(report);
 Report? back = MemoryPackSerializer.Deserialize<Report>(bytes);
 ```
 
-### 6.3 ApexPack
+### 4.2 ApexPack
 
 ```csharp
 // using ApexPack;
@@ -541,7 +395,7 @@ Report back = Serializer.Deserialize<Report>(bytes);
 
 1 つの型に、両方の属性を同時に付けてもよい。
 
-### 6.4 付ける場所のこつ
+### 4.3 付ける場所のこつ
 
 - **一覧(`List<T>`)に付ける。** 要素の型に付けると、1 件ごとに学習がやり直しになる。売上 1,000 件で試すと、一覧に付ければ約 500 バイト、要素に付けると約 15,000 バイトだった。
 - **すでに使っているメンバーには付けない。** バイト列が変わり、古いデータが読めなくなる。新しいメンバーを足して移す。
@@ -549,9 +403,9 @@ Report back = Serializer.Deserialize<Report>(bytes);
 - MemoryPack では、参照を含まない `struct` のメンバーに付けても**無視される**(警告も出ない)。クラスのメンバーに付ける。
 - 壊れたデータを確実に見つけたいときは、外側に検査値を付ける。この形には検査値が入らない。
 
-### 6.5 Stream
+### 4.4 Stream
 
-塊ごとに書く。学習は塊をまたいで続く。
+塊ごとに書く。学習は塊をまたいで続く。渡したモデルは、書き終わるか読み終わるまで、ほかに使わない。
 
 ```csharp
 using (var writer = new ContextStreamWriter<Sale>(stream, new SaleContext()))
@@ -582,7 +436,7 @@ while (reader.ReadBlock(all)) { }
 - 書込みや読込みで例外が出たら、その書込み器や読込み器は使えない。最初からやり直す。
 - 破損と途中切れは、検査値と終わりの印で見つかり、例外になる。
 
-## 7. 小さいメッセージをよく縮める [確認済み]
+## 5. 小さいメッセージをよく縮める [確認済み]
 
 数件しかないデータでは、学習が間に合わない。先に見本で覚えさせておく。
 
@@ -594,7 +448,7 @@ byte[] learned = ContextCoder.Train(messages, trained);      // 覚えさせる�
 byte[] bytes = ContextCoder.Encode(threeSales, trained);
 ```
 
-読む側は、保存した結果を読み込む。
+読む側も、同じ結果を読み込む。
 
 ```csharp
 var context = new ListContext<Sale, SaleContext>();
@@ -660,46 +514,17 @@ var writer = new ContextStreamWriter<Sale>(stream, item);
 
 読む側も、同じ手順で作ったモデルを `ContextStreamReader<Sale>` に渡す。
 
-## 8. D: ファイルを形式ごとに縮める [設計]
-
-XML、C#、x86 などのファイルを、形式に合った文脈で縮める。戻したファイルは、空白や改行まで元と同じになる。
-
-```csharp
-var formats = new ContextFormatSet(new XmlFormat(), new CSharpFormat());   // 使う形式を登録する
-byte[] bytes = formats.Encode(File.ReadAllBytes("order.xml"));             // 登録した形式と汎用の圧縮を試し、最も小さいもので書く
-byte[] file = formats.Decode(bytes);
-```
-
-読む側にも、同じ形式を登録する。XSD を使う形式では、同じ XSD も要る。違えば、復号を始めずに例外になる。
-
-### 自分の形式を足す
-
-`ContextFormat<TDoc>` を継承し、次の 3 つを書く。
-
-| 書くもの | 役割 |
-| --- | --- |
-| `TryParse` | バイト列を解析する。形式に合わなければ `false` を返す |
-| `Write` | 解析した中身を、元のバイト列に書き戻す |
-| `CreateModel` | 中身の書き方。4 章の `ContextModel<T>` と同じ |
-
-書き方を間違えても、元に戻らない結果は出力されない。基底の型が実際に復号し、入力と同じかを確かめるためである。
-そのときは `TryEncode` が `false` を返すので、ほかの形式や汎用の圧縮で書く。
-
-次に来るものが限られる場所では、`Choices` を使う。候補が 1 個なら 0 ビットになる。
-型の定義と各形式の設計は、[仕様書 11 章](Specification.md#11-形式ごとの圧縮) にある。
-
-## 9. 使わないほうがよい場面
+## 6. 使わないほうがよい場面
 
 | 場面 | 理由 | 代わり |
 | --- | --- | --- |
 | 1 件を 0.1 マイクロ秒以下で処理したい | 計算が必要なので、MemoryPack だけより十数倍遅い(試作の注文 1 件で約 0.7〜1.0 マイクロ秒) | そのまま MemoryPack / ApexPack |
 | 画像、音声、暗号化済みのデータ | もう予想できる規則がない | そのまま |
-| 長い文章だけのデータ | 汎用の圧縮のほうが向く | Brotli、Zstandard |
-| XML やソースコードの中身を `Text` で書く | 実際の XML 6 ファイルで、すべて Brotli に負けた(計算による見積もり) | Brotli。D ができたら D |
+| 長い文章だけのデータ、XML やソースコードのファイル | 汎用の圧縮のほうが向く | Brotli、Zstandard |
 | 一部だけを取り出したい | 先頭から順にしか読めない | 塊を分ける |
 | 秘密の値と、他人が選べる値を同じ表で学習する | 大きさから秘密を推測される恐れがある | 別々の塊にする |
 
-## 10. 困ったとき
+## 7. 困ったとき
 
 まず `Verify` を呼ぶ。手書きのモデルの間違いは、ほとんどこれで見つかる。
 
@@ -707,9 +532,9 @@ byte[] file = formats.Decode(bytes);
 | --- | --- |
 | 「種類の番号 … が範囲外です」が**書くとき**に出る | `Symbols` の種類数が足りない。または定義にない `enum` の値を書いた |
 | 「文脈番号 … が範囲外です」 | `contexts` の数が足りない。「直前なし」の番号を数えていない |
-| 読むときに「範囲外です」「途中で切れています」「UTF-8 として正しくありません」などが出る(文は壊れ方で変わる)。後ろのメンバーで MemoryPack や ApexPack の例外が出る | `v` の値を文脈に使っている。`Keep` で宣言していない。受信の途中で読んだ。書く側と読む側でモデルや学習結果が違う。`Finish` を呼んでいない(5 章) |
+| 読むときに「範囲外です」「途中で切れています」「UTF-8 として正しくありません」などが出る(文は壊れ方で変わる)。後ろのメンバーで MemoryPack や ApexPack の例外が出る | `v` の値を文脈に使っている。`Keep` で宣言していない。受信の途中で読んだ。書く側と読む側でモデルや学習結果が違う |
 | 例外は出ないが、値が違う | 上と同じ原因がすべて当てはまる。ほかに、差の基準や覚える値に `v` を使っている。項目を書き忘れている。中身や学習結果を変えたのに `Plan` を増やしていない。データが壊れている |
-| 復号のときに `NullReferenceException` や `ArgumentNullException` が出る | `TCoder.IsDecoding` を見ずに、`v` のメンバーの中へ触っている(4.3 節の 5) |
+| 復号のときに `NullReferenceException` や `ArgumentNullException` が出る | `TCoder.IsDecoding` を見ずに、`v` のメンバーの中へ触っている(3.3 節の 5) |
 | 1 回目は読めて、2 回目から読めない。片方だけ起動し直すと読めない | 持ち越す値を `Keep` で宣言していない |
 | 別の PC や、起動し直したアプリで読めないことがある | 文脈に `GetHashCode()` や浮動小数の計算を使っている |
 | 「終わりの印の前で、データが切れています」 | `Complete` の呼び忘れ、または書込みの途中で止まったファイル |
