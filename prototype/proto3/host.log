@@ -1,0 +1,9 @@
+.NET 10.0.16 AVX2=True
+n=    0 MemoryPack 素      26 → 文脈     24 | ApexPack 素      13 → 文脈     14 | Stream     28 | 書込み100回の確保 文脈 0 B / 素 0 B
+n=    1 MemoryPack 素      74 → 文脈     46 | ApexPack 素      53 → 文脈     36 | Stream     63 | 書込み100回の確保 文脈 0 B / 素 0 B
+n=    7 MemoryPack 素     362 → 文脈    118 | ApexPack 素     293 → 文脈    108 | Stream    135 | 書込み100回の確保 文脈 0 B / 素 0 B
+n=  300 MemoryPack 素   14426 → 文脈   2038 | ApexPack 素   12015 → 文脈   2028 | Stream   2053 | 書込み100回の確保 文脈 0 B / 素 0 B
+n= 5000 MemoryPack 素  240026 → 文脈  19832 | ApexPack 素  200015 → 文脈  19822 | Stream  19897 | 書込み100回の確保 文脈 0 B / 素 0 B
+途中で切った入力 3014 通り: 見逃し 0 件、1回の最大確保 62552 B
+同一の100万件 → 6930 B(6061 倍に展開)
+壊れた入力 20000 件: 例外 19965 / 別の値で終了 35  InvalidDataException=19876, MemoryPackSerializationException=89

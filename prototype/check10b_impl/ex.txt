@@ -1,0 +1,4 @@
+EX InvalidDataException 予想と同じ番号が、外れとして出ました。
+EX InvalidDataException 番号が範囲外です。
+EX InvalidDataException 番号が範囲外です。
+ok 7 2,0,1

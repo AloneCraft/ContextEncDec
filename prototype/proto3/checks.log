@@ -1,0 +1,43 @@
+.NET 10.0.16 AVX2=True
+合格 Verify v を文脈に使う: 100 通り中 100 通りで検出 InvalidOperationException: 符号化と復号で、168 回目に使う表が違います。文脈は Code が返した値だけで決めてください。
+合格 Verify v を次の基準に覚える: 100 通り中 100 通りで検出 InvalidOperationException: 読み戻した値が元と違います。差の基準や覚える値に v を使っていないか、戻り値の組立てに漏れがないかを確かめてください。
+合格 Verify v を鍵ごとの前回値に覚える: 100 通り中 100 通りで検出 InvalidOperationException: 読み戻した値が元と違います。差の基準や覚える値に v を使っていないか、戻り値の組立てに漏れがないかを確かめてください。
+合格 Verify 持ち越しの戻し忘れ: 100 通り中 100 通りで検出 InvalidOperationException: 続けて 2 回書くと、結果が変わります。持ち越す値が初期値に戻っていません。Keep を使ってください。
+合格 Verify 組立てで項目を忘れる: 100 通り中 100 通りで検出 InvalidOperationException: 読み戻した値が元と違います。差の基準や覚える値に v を使っていないか、戻り値の組立てに漏れがないかを確かめてください。
+合格 Verify 項目を書き忘れる: 100 通り中 100 通りで検出 InvalidOperationException: 読み戻した値が元と違います。差の基準や覚える値に v を使っていないか、戻り値の組立てに漏れがないかを確かめてください。
+合格 Verify 正しいモデル: 100 通り中 0 通りで検出 
+合格 Verify contexts が足りない: 100 通り中 100 通りで検出 InvalidDataException: 文脈番号 2 が範囲外です(1 未満にしてください)。
+合格 文字列 22 個の往復(繰返し予想 False)
+合格 文字列 22 個の往復(繰返し予想 True)
+合格 null を含む文字列の往復
+合格 null を書くと例外
+合格 整数の境界の往復
+合格 書込み中の例外 50 回: 同じ配列の二重貸出し 0、次の 1 通の誤り 0
+合格 Stream 書込み失敗の後: 続き「InvalidOperationException: 前の書込みが失敗したので、続きは書けません。」 終わり「InvalidOperationException: 前の書込みが失敗したので、終わりの印は書けません。」
+合格 Stream 終わりの印がない: InvalidDataException: 終わりの印の前で、データが切れています。(読めた件数 100)
+合格 Stream 1 ビットの破損 2480 通り: 見逃し 0
+合格 Stream 途中切れ 310 通り: 見逃し 0
+合格 Stream 計画番号の増やし忘れ: InvalidDataException: 書いたときと計画の中身が違います。計画番号の増やし忘れか、事前学習の違いです。
+合格 Stream 塊ごとに初期化: 409 B(続ける場合 310 B は 20 件ごと)
+合格 Stream 1 バイトずつ届く入力
+合格 Stream 塊の途中の例外「InvalidDataException: 整数のけた数が範囲外です。」の後に残る件数 50
+合格 ApexPack の上限 1,500 個で 2,000 件: PackSecurityException: Total element count 2000 exceeded quota limit of 1500.
+合格 20 万件の 1 通の後に残る量 512 KiB
+合格 木の往復
+合格 深すぎる木の書込み: InvalidDataException: 入れ子が深すぎます。
+合格 深い入力 472 B の読込み: InvalidDataException: 入れ子が深すぎます。
+合格 上限を外した深い入力 69192 B: InsufficientExecutionStackException: Insufficient stack to continue executing the program safely. This can happen from having too many functions on the call stack or function on the stack using too much stack space.
+合格 自分と同じ型を Child に渡す: InsufficientExecutionStackException: Insufficient stack to c
+合格 自分自身を Child に渡す: ArgumentException: 自分自身は Child に渡せません。Nested(ref c, this, value) を使ってください。
+合格 展開爆弾 6930 B → 100 万件(1 件の見積り 64 B): 上限 16 MiB で「InvalidDataException: 復号後の大きさが上限を超えます。」 確保 534168 B
+合格 既定の上限 256 MiB では読める
+合格 1 億文字 17357 B: 上限 1 MiB で「InvalidDataException: 復号後の大きさが上限を超えます。」 確保 731 KiB
+売上のモデル 1 個の実メモリ 449 KiB(表だけなら 147 KiB)
+3 文字だけの 1 通(繰返し予想 False): 412 ns
+3 文字だけの 1 通(繰返し予想 True): 326 ns
+毎回違う 43 文字を 100 万件続けた後の増加 6 MiB
+合格 形の違う事前学習・途中で切れた事前学習は例外
+合格 事前学習が違えば指紋も違う
+合格 保存して読み直すと同じ指紋
+合格 配列を最上位にする
+すべて合格

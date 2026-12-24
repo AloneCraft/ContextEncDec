@@ -1455,9 +1455,9 @@ Stream では CRC32C を必ず付ける。MemoryPack や ApexPack の中では�
 - 人工データは固定の乱数種で作成。事前学習は同じ顧客・商品の表を持つ前半 15,000 件で行い、評価はその後ろの部分で行った
 - 事前学習の作り方の比較(7.3 節)と、`rate` の上限の比較(6.2 節)は、表と学習規則が同じ 1 つ前の試作で測った
 - 辞書つき Zstandard は、見本の末尾 256〜512 KiB を `finalize_dict` で辞書にし、品質 19、見出しの任意の欄は省いた。1 件だけは、学習した約 110 KB の辞書、品質 3
-- 試作は `D:\CodexTemp\ContextEncDec\proto3`(一時置き場)。段階 1 を始めるときに、試験と測定へ移す
+- 試作は、リポジトリの `prototype/proto3`。段階 1 を始めるときに、試験と測定へ移す
 - 仕様書の文章だけから作った別の実装(Python)と、数の列の 9 通り 3,449 件、文字列の一覧 174 件で、同じバイト列になることを確かめた(`check10b_impl`)
-- 番号の書き方(14.3 節)は `D:\CodexTemp\ContextEncDec\foreignkey`、番号の部品と店のデータ(14.4 節)は `structure`、複合キー、値の一覧、行ごとと列ごとの比較は `twopass`、ビットの分け方は `dictbits`、回数の表の書き方は `tablebits`、型の契約と `SortedList` は `contract`、列の書き方の選択と `Uniform` の損は `rule`、端の値と親の番号に直した外部キーは `rule_fix`、文字列の一覧は `critic\lists`、ほかの列の手がかりは `verify_relations` で測った。どれも一時置き場。符号化器は `proto3` と同じで、`Uniform` と `Counted` を足した。番号の件数が 65,536 を超える `Even` の値は、直した `Uniform` で測り直した(`rerun`)
+- 番号の書き方(14.3 節)は `prototype/foreignkey`、番号の部品と店のデータ(14.4 節)は `structure`、複合キー、値の一覧、行ごとと列ごとの比較は `twopass`、ビットの分け方は `dictbits`、回数の表の書き方は `tablebits`、型の契約と `SortedList` は `contract`、列の書き方の選択と `Uniform` の損は `rule`、端の値と親の番号に直した外部キーは `rule_fix`、文字列の一覧は `critic/lists`、ほかの列の手がかりは `verify_relations` で測った。どれも `prototype` の下にある。大きい測定データと SeamlessDB の DLL は入れていないので、それを使う試作は、そのままでは動かない。符号化器は `proto3` と同じで、`Uniform` と `Counted` を足した。番号の件数が 65,536 を超える `Even` の値は、直した `Uniform` で測り直した(`rerun`)
 
 ## 付録 B. 主な出典
 

@@ -1,0 +1,40 @@
+# sizes git: 5 表、13 列(ほかに有無の印 1)、80,388 行。準備 0.4 秒
+値の一覧(どの方法でも同じ) 48,490 バイト。以下の大きさは見出しを含み、一覧を除く。全部、復号で確認した
+  全候補の総当たり 0.9 秒、候補 576
+  すべて Frequent か Int                                 194,965  一覧込み     243,455
+  列ごとに最良の単独の書き方                                      110,935  一覧込み     159,425
+  +候補の絞り込み                                           110,935  一覧込み     159,425
+  +前の行・兄弟                                             99,787  一覧込み     148,277
+  +同じ行の列(絞り込みと兄弟も)                                    99,044  一覧込み     147,534
+  +親の列                                                99,044  一覧込み     147,534
+  +列どうしの差(=全部、順は最良)                                   99,044  一覧込み     147,534
+  全部、宣言の順                                             99,047  一覧込み     147,537
+  全部、得の大きい組から                                         99,044  一覧込み     147,534
+  全部、ただし絞り込みなし                                        99,044  一覧込み     147,534
+  全部、ただし Ppm なし                                      101,136  一覧込み     149,626
+  全部、ただし Split なし                                     99,045  一覧込み     147,535
+  全部、ただし Last なし                                      99,848  一覧込み     148,338
+  全部、ただし Strict なし                                    99,044  一覧込み     147,534
+  関係は Ppm だけ                                         100,148  一覧込み     148,638
+  全部+文脈 2 列まで                                         95,075  一覧込み     143,565
+  2 列の総当たり 3.3 秒
+列ごと: 行数、単独の最良(バイト)、関係を使った最良、選んだ書き方
+ [Author] 2 行、順 Id
+   Id                   2 Int    ->         2  Int
+ [Folder] 2,659 行、順 Parent?,Parent,Name
+   Parent?              3 Freq   ->         2  Freq + Split(前の行)
+   Parent           1,657 Delta  ->     1,548  Delta + LastDiff(前の行)
+   Name             2,772 Runs   ->     2,068  Runs + Ppm(前の行, Parent→Parent?)
+ [File] 19,026 行、順 Folder,Stem,Ext
+   Folder           2,396 Delta  ->     2,396  Delta + Last(文脈なし)
+   Stem            18,831 Delta  ->    11,121  Delta + Ppm(前の行, Folder→Parent?)
+   Ext              2,053 Runs   ->     1,326  Runs + Ppm(Stem, 前の行)
+ [Commit] 1,504 行、順 Author,CommitTime,AuthorTime
+   Author               3 Freq   ->         3  Freq
+   AuthorTime          44 Runs   ->        27  Runs + Ppm(CommitTime)
+   CommitTime          35 Runs   ->        35  Runs + Last(文脈なし)
+ [Change] 57,197 行、順 Commit,File,Added,Deleted
+   Commit           1,017 Runs   ->     1,017  Runs + Last(文脈なし)
+   File            24,671 Delta  ->    22,975  Delta + Ppm(前の兄弟)
+   Added           32,156 Int    ->    28,742  Runs + Last(前の兄弟, File→Stem)
+   Deleted         25,269 Int    ->    23,782  Runs + Ppm(Added, 前の兄弟)

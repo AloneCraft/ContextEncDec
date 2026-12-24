@@ -1,0 +1,161 @@
+# sizes desk: 19 表、90 列(ほかに有無の印 31)、788,621 行。準備 3.8 秒
+値の一覧(どの方法でも同じ) 1,591,674 バイト。以下の大きさは見出しを含み、一覧を除く。全部、復号で確認した
+  全候補の総当たり 12.6 秒、候補 14,673
+  すべて Frequent か Int                               2,500,633  一覧込み   4,092,307
+  列ごとに最良の単独の書き方                                    1,709,891  一覧込み   3,301,565
+  +候補の絞り込み                                         1,709,089  一覧込み   3,300,763
+  +前の行・兄弟                                          1,456,164  一覧込み   3,047,838
+  +同じ行の列(絞り込みと兄弟も)                                 1,345,843  一覧込み   2,937,517
+  +親の列                                             1,333,001  一覧込み   2,924,675
+  +列どうしの差(=全部、順は最良)                                1,332,946  一覧込み   2,924,620
+  全部、宣言の順                                          1,345,253  一覧込み   2,936,927
+  全部、得の大きい組から                                      1,333,174  一覧込み   2,924,848
+  全部、ただし絞り込みなし                                     1,335,300  一覧込み   2,926,974
+  全部、ただし Ppm なし                                    1,381,374  一覧込み   2,973,048
+  全部、ただし Split なし                                  1,337,125  一覧込み   2,928,799
+  全部、ただし Last なし                                   1,337,745  一覧込み   2,929,419
+  全部、ただし Strict なし                                 1,333,031  一覧込み   2,924,705
+  関係は Ppm だけ                                       1,351,187  一覧込み   2,942,861
+  全部+文脈 2 列まで                                      1,305,481  一覧込み   2,897,155
+  2 列の総当たり 56.1 秒
+列ごと: 行数、単独の最良(バイト)、関係を使った最良、選んだ書き方
+ [Assembly] 279 行、順 Name,Version,Flags,Key,Mvid
+   Name               101 Delta  ->        35  Delta + Last(前の行)
+   Version              4 Runs   ->         4  Runs + Last(文脈なし)
+   Flags                1 Const  ->         1  Const
+   Key                 56 Freq   ->        19  Even + Strict(Name)
+   Mvid               284 Even   ->       284  Even
+ [AssemblyRef] 1,298 行、順 Asm,Name,Version,Token
+   Asm                 48 Runs   ->        48  Runs + Last(文脈なし)
+   Name               811 Runs   ->       664  Runs + Ppm(前の兄弟, 兄弟の位置)
+   Version             58 Freq   ->        27  Freq + Last(Name)
+   Token              167 Freq   ->        36  Freq + Strict(Name)
+ [TypeRef] 16,069 行、順 Asm,Name,Namespace,ScopeAsm?,ScopeAsm,ScopeType?,ScopeType
+   Asm                190 Runs   ->       144  Runs + Ppm(前の行)
+   ScopeAsm?          557 Freq   ->        17  Freq + Last(Namespace)
+   ScopeAsm         5,089 Runs   ->     1,752  NarrowFreq[Asm=Asm] + Ppm(Namespace, Asm)
+   ScopeType?         557 Freq   ->         1  Freq + Strict(ScopeAsm?)
+   ScopeType          642 Delta  ->       599  Int + Diff(行番号)符号2
+   Namespace        7,814 Freq   ->     2,814  Runs + Ppm(Name)
+   Name            20,698 Runs   ->    17,460  Runs + Ppm(前の兄弟)
+ [TypeSpec] 5,854 行、順 Asm,Sig
+   Asm                 58 Delta  ->        58  Delta + Last(文脈なし)
+   Sig              8,295 Delta  ->     8,272  Delta + Last(前の兄弟)
+ [StandaloneSig] 26,618 行、順 Asm,Sig
+   Asm                 73 Delta  ->        73  Delta + Last(文脈なし)
+   Sig             45,409 Int    ->    45,232  Int + Last(前の兄弟)
+ [TypeDef] 16,039 行、順 Asm,Attr,Outer?,Namespace,BaseRef?,BaseRef,Name,BaseDef?,BaseDef,BaseSpec?,BaseSpec,Outer,Pack?,Pack,Size?,Size
+   Asm                 73 Runs   ->        73  Runs + Last(文脈なし)
+   Attr             6,469 Freq   ->     5,762  Runs + Ppm(前の兄弟)
+   Namespace        1,148 Runs   ->     1,096  Delta + Last(Outer?)
+   Name            20,212 Delta  ->    18,759  Delta + Ppm(Attr, BaseRef→Name)
+   BaseDef?         1,082 Freq   ->       341  Freq + Split(BaseRef?)
+   BaseDef          2,594 Runs   ->     2,320  Delta + Ppm(Namespace)
+   BaseRef?         1,390 Freq   ->       914  Freq + Split(Attr)
+   BaseRef          4,502 Freq   ->     2,903  Runs + Ppm(Attr, Asm)
+   BaseSpec?          120 Freq   ->        97  Freq + Split(BaseRef?)
+   BaseSpec           100 Delta  ->        84  NarrowFreq[Asm=Asm] + LastDiff(Asm)
+   Outer?             121 Runs   ->         7  Runs + Strict(Attr)
+   Outer            1,394 Delta  ->     1,389  Delta + Last(Asm)
+   Pack?              184 Runs   ->       169  Runs + Last(Outer→Attr)
+   Pack                69 Runs   ->        57  Runs + Strict(Name)
+   Size?              184 Runs   ->         1  Runs + Strict(Pack?)
+   Size               314 Runs   ->       281  Runs + Last(Name, Outer→Name)
+ [InterfaceImpl] 4,655 行、順 Type,Def?,Def,Spec?,Ref?,Ref,Spec
+   Type             1,591 Delta  ->     1,591  Delta + Last(文脈なし)
+   Def?               363 Freq   ->       312  Freq + Split(前の行)
+   Def                850 Delta  ->       706  Delta + Ppm(Type→Namespace, Type→Asm)
+   Ref?               524 Freq   ->         3  Freq + Last(Spec?, Def?)
+   Ref              2,021 Runs   ->     1,603  Runs + Ppm(前の兄弟, Type→Asm)
+   Spec?              400 Freq   ->       358  Freq + Split(前の兄弟)
+   Spec               445 Delta  ->       409  NarrowFreq[Asm=Type→Asm] + LastDiff(Type→Asm)
+ [Field] 104,361 行、順 Type,Name,Attr,Sig,Offset?,Offset
+   Type             6,888 Delta  ->     6,888  Delta + Last(文脈なし)
+   Attr            13,088 Runs   ->     7,573  Runs + Ppm(前の兄弟, Type→Attr)
+   Name           146,814 Delta  ->   124,263  Delta + Ppm(前の兄弟)
+   Sig             48,285 Runs   ->    42,952  Runs + Ppm(Name)
+   Offset?            132 Runs   ->        40  Freq + Last(Type→Attr)
+   Offset             355 Delta  ->       178  Delta + Last(前の兄弟, 兄弟の位置)
+ [Method] 162,462 行、順 Type,Name,Attr,CodeSize?,Impl,Sig,CodeSize,MaxStack?,Locals?,Locals,MaxStack
+   Type             7,980 Delta  ->     7,980  Delta + Last(文脈なし)
+   Attr            51,925 Runs   ->    32,988  Runs + Ppm(Name, 前の兄弟)
+   Impl             2,491 Runs   ->       727  Runs + Last(CodeSize?, Attr)
+   Name           243,194 Runs   ->   187,617  Delta + Ppm(前の兄弟)
+   Sig            188,169 Runs   ->   144,824  Runs + Ppm(Name)
+   CodeSize?        1,985 Runs   ->       704  Freq + Split(Attr)
+   CodeSize       103,636 Int    ->    91,595  Runs + Ppm(Sig, 前の兄弟)
+   MaxStack?        1,985 Runs   ->         1  Runs + Strict(CodeSize?)
+   MaxStack        29,182 Freq   ->    15,905  Freq + Ppm(Locals, CodeSize)
+   Locals?         14,026 Freq   ->     7,971  Freq + Split(CodeSize)
+   Locals          32,753 Runs   ->    29,483  Runs + Last(Sig, Attr)
+ [Param] 177,491 行、順 Method,Seq,Name,Attr
+   Method          34,054 Delta  ->    34,054  Delta + Last(文脈なし)
+   Seq             21,275 Runs   ->     1,521  Runs + Ppm(前の兄弟, Method→Impl)
+   Attr             7,929 Freq   ->     5,729  Freq + Ppm(Name, Method→Attr)
+   Name           190,788 Runs   ->   130,964  Runs + Ppm(前の兄弟, Method→Name)
+ [MemberRef] 49,934 行、順 ParentSpec?,ParentRef?,ParentRef,Asm,ParentSpec,ParentDef?,ParentDef,Name,Sig
+   Asm                192 Runs   ->        31  Runs + Last(ParentRef→Asm, 前の行)
+   ParentRef?       3,168 Runs   ->         1  Runs + Strict(ParentSpec?)
+   ParentRef       27,210 Runs   ->    27,210  Runs + Last(文脈なし)
+   ParentSpec?      3,166 Runs   ->     3,166  Runs + Last(文脈なし)
+   ParentSpec       7,294 Delta  ->     7,288  Delta + Last(Asm)
+   ParentDef?           1 Const  ->         1  Const
+   ParentDef            1 Const  ->         1  Const
+   Name            55,955 Runs   ->    43,442  Runs + Ppm(ParentRef→Name)
+   Sig             55,842 Runs   ->    39,636  Runs + Ppm(Name, ParentRef→Namespace)
+ [MethodSpec] 4,504 行、順 Ref?,Ref,Asm,Def?,Def,Inst
+   Asm                 50 Delta  ->        45  Runs + Last(Ref→Asm, 前の行)
+   Def?               351 Runs   ->         1  Runs + Strict(Ref?)
+   Def              1,181 Delta  ->       943  Delta + Ppm(前の兄弟, Asm)
+   Ref?               350 Delta  ->       350  Delta + Last(文脈なし)
+   Ref              2,639 Runs   ->     2,573  Runs + Last(前の行)
+   Inst             5,036 Runs   ->     4,972  Runs + Ppm(Ref→Name, 前の兄弟)
+ [Property] 40,093 行、順 Type,Attr,Name,Sig
+   Type             4,298 Delta  ->     4,298  Delta + Last(文脈なし)
+   Attr                 1 Const  ->         1  Const
+   Name            57,081 Delta  ->    48,959  Delta + Ppm(前の兄弟)
+   Sig             25,463 Runs   ->    17,373  Runs + Ppm(Name, Type→Asm)
+ [Event] 2,166 行、順 Type,TypeDef?,TypeRef?,TypeRef,Name,TypeDef,TypeSpec?,TypeSpec
+   Type               478 Asc    ->       478  Asc
+   Name             2,398 Delta  ->     1,914  Delta + Ppm(前の兄弟, TypeRef)
+   TypeDef?           188 Delta  ->       180  Freq + Split(前の兄弟)
+   TypeDef            690 Delta  ->       459  Delta + Last(Name)
+   TypeRef?           199 Runs   ->        62  Freq + Split(TypeDef?)
+   TypeRef            294 Runs   ->       229  NarrowFreq[ScopeAsm→Asm=Type→Asm] + Ppm(Type→Asm)
+   TypeSpec?           59 Runs   ->        37  Runs + Split(前の兄弟, TypeRef?)
+   TypeSpec            83 Delta  ->        72  NarrowFreq[Asm=Type→Asm] + LastDiff(Type→Asm)
+ [PropertyMethod] 51,197 行、順 Property,Kind,Method
+   Property         2,756 Runs   ->     2,756  Runs + Last(文脈なし)
+   Kind             2,943 Runs   ->       181  Freq + Split(前の兄弟)
+   Method          10,789 Delta  ->     7,224  NarrowFreq[Type=Property→Type] + LastDiff(Property→Type)
+ [MethodImpl] 7,183 行、順 Body,Type,DeclDef?,DeclDef,DeclRef?,DeclRef
+   Type             1,328 Delta  ->         7  Int + Diff(Body→Type)符号1
+   Body             2,734 Delta  ->     2,734  Delta
+   DeclDef?           239 Delta  ->       122  Runs + Last(Body→Name)
+   DeclDef          1,008 Delta  ->       508  Delta + Last(Body→Name, Body→Sig)
+   DeclRef?           239 Runs   ->         1  Runs + Strict(DeclDef?)
+   DeclRef          2,647 Runs   ->     1,015  Delta + Last(Body→Name)
+ [GenericParam] 1,544 行、順 OwnerType?,Name,Index,OwnerType,OwnerMethod?,OwnerMethod,Attr
+   OwnerType?         111 Runs   ->       107  Freq + Split(前の行)
+   OwnerType          306 Asc    ->       289  Delta + Split(Index)
+   OwnerMethod?       110 Delta  ->         1  Runs + Strict(OwnerType?)
+   OwnerMethod        732 Asc    ->       721  Delta + Split(Index)
+   Index              118 Runs   ->        49  Runs + Ppm(Name)
+   Attr               141 Freq   ->       126  Freq + Split(前の行)
+   Name               531 Runs   ->       378  Runs + Ppm(前の行)
+ [Constant] 53,710 行、順 Field?,Field,Param?,Param,Code,Value
+   Field?             249 Delta  ->       249  Delta + Last(文脈なし)
+   Field            3,987 Asc    ->     3,987  Asc
+   Param?             250 Runs   ->         1  Runs + Strict(Field?)
+   Param              474 Asc    ->       474  Asc
+   Code             2,007 Runs   ->       751  Runs + Last(Field→Sig, Param→Name)
+   Value           57,055 Delta  ->    34,479  Delta + Ppm(前の行, Field?)
+ [CustomAttribute] 63,164 行、順 ParentKind,CtorRef?,CtorRef,Asm,ParentRow,CtorDef?,Value,CtorDef
+   Asm                189 Runs   ->        21  Runs + Last(CtorRef→Asm, 前の行)
+   ParentKind      10,322 Int    ->     9,445  Int + Split(前の行)
+   ParentRow       14,521 Delta  ->    13,555  Delta + Split(ParentKind, CtorRef→Sig)
+   CtorDef?         1,587 Freq   ->         1  Freq + Strict(CtorRef?)
+   CtorDef            854 Delta  ->       227  NarrowFreq[Type→Asm=Asm] + Last(Value, Asm)
+   CtorRef?         1,587 Freq   ->     1,311  Freq + Split(ParentKind)
+   CtorRef         19,887 Runs   ->    12,659  Runs + Ppm(ParentKind, 前の行)
+   Value           32,377 Freq   ->    17,391  Freq + Split(CtorRef→Sig, ParentKind)

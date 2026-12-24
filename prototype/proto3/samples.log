@@ -1,0 +1,13 @@
+.NET 10.0.16 AVX2=True
+基本: 往復 True  MemoryPack 29174 B / 文脈なし 2556 B / 文脈あり 500 B / 測定だけ 499.8 B
+書込み先を指定: 同じバイト列 True
+Pipe: 同じバイト列 True
+MemoryPack 519 B 往復 True / ApexPack 513 B 往復 True
+計画1のデータを計画2の型で読む: True True / 知らない計画: 計画 2 のデータを読むモデルがありません(このモデルは計画 1)。
+Stream 1000 件ごと 539 B 往復 True 計画2で読む True
+Stream  256 件ごと 577 B 往復 True 計画2で読む True
+Stream   64 件ごと 729 B 往復 True 計画2で読む True
+Stream   16 件ごと 1320 B 往復 True 計画2で読む True
+Stream    1 件ごと 13142 B 往復 True 計画2で読む True
+3件だけ(200通りの平均): MemoryPack 91.6 B / 学習なし 30.1 B / 事前学習 6.7 B(学習結果 673 B)
+組込みでも事前学習: MemoryPack 8 B True / ApexPack 8 B True

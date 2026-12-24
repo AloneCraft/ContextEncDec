@@ -1,0 +1,161 @@
+# sizes shufall: 19 表、90 列(ほかに有無の印 31)、695,524 行。準備 2.3 秒
+値の一覧(どの方法でも同じ) 1,234,623 バイト。以下の大きさは見出しを含み、一覧を除く。全部、復号で確認した
+  全候補の総当たり 15.8 秒、候補 13,927
+  すべて Frequent か Int                               3,263,274  一覧込み   4,497,897
+  列ごとに最良の単独の書き方                                    3,225,251  一覧込み   4,459,874
+  +候補の絞り込み                                         3,065,807  一覧込み   4,300,430
+  +前の行・兄弟                                          3,065,807  一覧込み   4,300,430
+  +同じ行の列(絞り込みと兄弟も)                                 2,623,941  一覧込み   3,858,564
+  +親の列                                             2,539,560  一覧込み   3,774,183
+  +列どうしの差(=全部、順は最良)                                2,539,560  一覧込み   3,774,183
+  全部、宣言の順                                          2,578,099  一覧込み   3,812,722
+  全部、得の大きい組から                                      2,544,713  一覧込み   3,779,336
+  全部、ただし絞り込みなし                                     2,624,699  一覧込み   3,859,322
+  全部、ただし Ppm なし                                    2,649,603  一覧込み   3,884,226
+  全部、ただし Split なし                                  2,572,767  一覧込み   3,807,390
+  全部、ただし Last なし                                   2,539,562  一覧込み   3,774,185
+  全部、ただし Strict なし                                 2,539,645  一覧込み   3,774,268
+  関係は Ppm だけ                                       2,572,893  一覧込み   3,807,516
+  全部+文脈 2 列まで                                      2,502,359  一覧込み   3,736,982
+  2 列の総当たり 30.6 秒
+列ごと: 行数、単独の最良(バイト)、関係を使った最良、選んだ書き方
+ [Assembly] 172 行、順 Name,Version,Flags,Key,Mvid
+   Name               160 Even   ->       160  Even
+   Version             17 Freq   ->        17  Freq
+   Flags                1 Const  ->         1  Const
+   Key                 28 Freq   ->        24  Freq + Split(Version)
+   Mvid               160 Even   ->       160  Even
+ [AssemblyRef] 965 行、順 Asm,Version,Name,Token
+   Asm                845 Freq   ->       845  Freq
+   Name               726 Freq   ->       721  Freq + Split(Version)
+   Version             89 Freq   ->        20  Freq + Split(Asm→Version)
+   Token              101 Freq   ->        17  Freq + Strict(Name)
+ [TypeRef] 14,454 行、順 Asm,ScopeAsm?,ScopeAsm,ScopeType?,ScopeType,Namespace,Name
+   Asm             12,246 Freq   ->    12,246  Freq
+   ScopeAsm?          397 Fixed  ->       397  Fixed
+   ScopeAsm        13,843 Freq   ->     2,079  NarrowEven[Asm=Asm] + Ppm(Asm)
+   ScopeType?         397 Fixed  ->         1  Freq + Strict(ScopeAsm?)
+   ScopeType          866 Even   ->       827  Even + Ppm(Asm)
+   Namespace        7,652 Freq   ->     5,185  Even + Ppm(ScopeAsm→Name)
+   Name            16,781 Freq   ->    10,335  Freq + Split(Namespace, ScopeType→Namespace)
+ [TypeSpec] 11,652 行、順 Asm,Sig
+   Asm              7,308 Even   ->     7,308  Even + Ppm(文脈なし)
+   Sig             19,382 Even   ->    18,849  Int + Split(Asm)
+ [StandaloneSig] 20,061 行、順 Asm,Sig
+   Asm             12,371 Even   ->    12,371  Even + Ppm(文脈なし)
+   Sig             35,331 Even   ->    35,331  Even
+ [TypeDef] 14,247 行、順 Size?,Size,Name,Attr,Namespace,Asm,BaseRef?,BaseDef?,BaseDef,BaseRef,BaseSpec?,BaseSpec,Outer?,Outer,Pack?,Pack
+   Asm              9,070 Freq   ->     5,188  Freq + Ppm(Namespace)
+   Attr             7,947 Fixed  ->     6,714  Freq + Ppm(Name)
+   Namespace        8,730 Freq   ->     6,650  Freq + Ppm(Attr)
+   Name            23,770 Fixed  ->    23,214  Even + Ppm(Size)
+   BaseDef?         1,637 Fixed  ->       562  Freq + Split(BaseRef?)
+   BaseDef          4,743 Freq   ->     2,959  Freq + Ppm(Asm, Attr)
+   BaseRef?         1,753 Fixed  ->     1,040  Freq + Split(Asm)
+   BaseRef          8,228 Freq   ->     2,452  NarrowEven[ScopeAsm→Asm=Asm] + Ppm(Asm)
+   BaseSpec?          439 Fixed  ->       213  Freq + Ppm(Asm, BaseRef?)
+   BaseSpec           859 Freq   ->       554  NarrowEven[Asm=Asm] + Ppm(Asm)
+   Outer?           1,714 Fixed  ->        11  Freq + Strict(Attr)
+   Outer            7,863 Freq   ->     5,576  Even + Ppm(Asm)
+   Pack?              408 Fixed  ->         1  Freq + Strict(Size?)
+   Pack               114 Freq   ->        64  Freq + Ppm(Attr)
+   Size?              408 Fixed  ->       408  Fixed
+   Size               438 Freq   ->       438  Freq
+ [InterfaceImpl] 6,795 行、順 Type,Spec?,Ref?,Def?,Def,Ref,Spec
+   Type            10,741 Freq   ->    10,741  Freq
+   Def?               605 Fixed  ->         4  Freq + Split(Spec?, Ref?)
+   Def              1,329 Freq   ->       855  NarrowFreq[Asm=Type→Asm] + Ppm(Type→Namespace, Type→Asm)
+   Ref?               827 Fixed  ->       199  Freq + Ppm(Spec?, Type→Asm)
+   Ref              2,668 Freq   ->       932  NarrowFreq[ScopeAsm→Asm=Type→Asm] + Ppm(Type→BaseRef, Type→Asm)
+   Spec?              834 Fixed  ->       705  Freq + Split(Type→Namespace)
+   Spec             4,312 Freq   ->     2,938  NarrowFreq[Asm=Type→Asm] + Ppm(Type→Asm, Type→Attr)
+ [Field] 58,162 行、順 Type,Attr,Sig,Name,Offset?,Offset
+   Type            94,535 Freq   ->    94,535  Freq
+   Attr            22,396 Fixed  ->    10,305  Freq + Ppm(Type→Name, Type→Attr)
+   Name            99,723 Fixed  ->    79,543  Freq + Split(Attr, Type→Namespace)
+   Sig             69,080 Freq   ->    47,110  Freq + Ppm(Type→Name, Type→BaseRef)
+   Offset?            274 Fixed  ->        22  Freq + Last(Type→Attr)
+   Offset              94 Freq   ->        89  Freq + Split(Type→Size)
+ [Method] 137,889 行、順 Type,Attr,Impl,Name,Sig,CodeSize?,CodeSize,MaxStack?,Locals?,Locals,MaxStack
+   Type           210,559 Freq   ->   210,559  Freq
+   Attr            80,341 Fixed  ->    45,147  Freq + Ppm(Type→Name, Type→Attr)
+   Impl             6,361 Fixed  ->     2,989  Freq + Ppm(Attr, Type→Attr)
+   Name           232,778 Fixed  ->   187,087  Freq + Split(Attr)
+   Sig            211,060 Fixed  ->   160,381  Freq + Split(Attr, Type→Namespace)
+   CodeSize?        4,500 Fixed  ->       757  Freq + Ppm(Attr)
+   CodeSize       106,660 Fixed  ->    86,687  Freq + Ppm(Sig, Attr)
+   MaxStack?        4,500 Fixed  ->         1  Freq + Strict(CodeSize?)
+   MaxStack        26,782 Fixed  ->    12,400  Freq + Ppm(Locals, CodeSize)
+   Locals?         14,120 Fixed  ->     6,700  Freq + Ppm(CodeSize)
+   Locals          62,225 Freq   ->    37,614  NarrowEven[Asm=Type→Asm] + Ppm(Type)
+ [Param] 182,603 行、順 Method,Name,Seq,Attr
+   Method         393,666 Int    ->   393,666  Int
+   Seq             47,033 Fixed  ->    29,250  Freq + Ppm(Name, Method→Attr)
+   Attr             8,872 Fixed  ->     5,230  Freq + Ppm(Name, Method→Attr)
+   Name           226,003 Freq   ->   158,683  Freq + Ppm(Method→Type)
+ [MemberRef] 60,877 行、順 ParentSpec?,ParentSpec,Asm,ParentRef?,ParentRef,ParentDef?,ParentDef,Name,Sig
+   Asm             43,303 Freq   ->    19,608  Even + Ppm(ParentSpec→Asm)
+   ParentRef?       7,418 Fixed  ->         1  Freq + Strict(ParentSpec?)
+   ParentRef       41,179 Freq   ->    21,523  NarrowEven[Asm=Asm] + Ppm(Asm)
+   ParentSpec?      7,418 Fixed  ->     7,418  Fixed
+   ParentSpec      60,038 Freq   ->    60,038  Freq
+   ParentDef?           1 Const  ->         1  Const
+   ParentDef            1 Const  ->         1  Const
+   Name            68,895 Freq   ->    56,209  Freq + Ppm(ParentRef→Name)
+   Sig             76,123 Fixed  ->    43,832  Freq + Ppm(Name, ParentRef→Name)
+ [MethodSpec] 13,007 行、順 Asm,Def?,Def,Ref?,Ref,Inst
+   Asm              6,914 Freq   ->     6,914  Freq + Ppm(文脈なし)
+   Def?             1,612 Fixed  ->       894  Freq + Split(Asm)
+   Def             13,281 Freq   ->    10,123  NarrowFreq[Type→Asm=Asm] + Ppm(Asm)
+   Ref?             1,612 Fixed  ->         1  Freq + Strict(Def?)
+   Ref              8,960 Freq   ->     4,961  NarrowEven[Asm=Asm] + Ppm(Asm)
+   Inst            15,221 Fixed  ->    13,004  Freq + Split(Ref→Name, Def→Type)
+ [Property] 26,948 行、順 Type,Attr,Sig,Name
+   Type            38,683 Freq   ->    38,683  Freq
+   Attr                 1 Const  ->         1  Const
+   Name            44,123 Fixed  ->    34,799  Freq + Split(Sig, Type→Asm)
+   Sig             21,854 Freq   ->    16,198  Freq + Split(Type→Namespace)
+ [Event] 166 行、順 Type,TypeDef?,TypeDef,Name,TypeRef?,TypeRef,TypeSpec?,TypeSpec
+   Type               213 Freq   ->       213  Freq + Ppm(文脈なし)
+   Name               145 Even   ->       131  Freq + Split(TypeDef, Type→Asm)
+   TypeDef?            21 Even   ->        18  Freq + Split(Type)
+   TypeDef            151 Freq   ->        87  NarrowFreq[Asm=Type→Asm] + Ppm(Type→Asm)
+   TypeRef?            17 Freq   ->         9  Freq + Split(TypeDef?)
+   TypeRef             33 Freq   ->        16  NarrowFreq[ScopeAsm→Asm=Type→Asm] + Ppm(Type→Asm, Type→BaseDef?)
+   TypeSpec?           14 Freq   ->         7  Freq + Ppm(TypeDef?, Type→Asm)
+   TypeSpec            38 Freq   ->        25  NarrowFreq[Asm=Type→Asm] + Ppm(Type)
+ [PropertyMethod] 30,602 行、順 Property,Method,Kind
+   Property        56,300 Even   ->    56,300  Even
+   Kind             2,060 Fixed  ->       350  Freq + Strict(Method→Sig)
+   Method          66,031 Int    ->    20,075  NarrowEven[Type=Property→Type]
+ [MethodImpl] 10,819 行、順 Type,Body,DeclDef?,DeclDef,DeclRef?,DeclRef
+   Type            14,610 Freq   ->    14,610  Freq
+   Body            23,367 Int    ->     6,083  NarrowEven[Type=Type]
+   DeclDef?           818 Fixed  ->       451  Freq + Ppm(Type)
+   DeclDef          2,187 Freq   ->       826  NarrowFreq[Type→Asm=Type→Asm] + Last(Body→Name, Body→Sig)
+   DeclRef?           818 Fixed  ->         1  Freq + Strict(DeclDef?)
+   DeclRef         15,129 Freq   ->     7,607  NarrowFreq[Asm=Type→Asm] + Ppm(Body→Name, Type→Asm)
+ [GenericParam] 10,370 行、順 OwnerType?,OwnerType,OwnerMethod?,OwnerMethod,Name,Index,Attr
+   OwnerType?       1,173 Fixed  ->     1,173  Fixed
+   OwnerType        5,554 Freq   ->     5,554  Freq
+   OwnerMethod?     1,173 Fixed  ->         1  Freq + Strict(OwnerType?)
+   OwnerMethod     14,731 Freq   ->    14,731  Freq + Ppm(文脈なし)
+   Index            2,342 Freq   ->       824  Freq + Ppm(Name, OwnerMethod→Type)
+   Attr             1,136 Freq   ->       487  Freq + Ppm(Name, OwnerMethod→Type)
+   Name             6,617 Freq   ->     3,971  Freq + Ppm(OwnerMethod→Type, OwnerType→Asm)
+ [Constant] 17,701 行、順 Field?,Field,Param?,Param,Code,Value
+   Field?           1,480 Fixed  ->     1,480  Fixed
+   Field           28,930 Even   ->    28,930  Even
+   Param?           1,480 Fixed  ->         1  Freq + Strict(Field?)
+   Param            6,729 Even   ->     6,729  Even
+   Code             4,344 Freq   ->       718  Freq + Ppm(Field→Type, Param→Name)
+   Value           16,157 Fixed  ->    13,550  Freq + Split(Code, Field?)
+ [CustomAttribute] 78,034 行、順 CtorDef?,Asm,CtorDef,CtorRef?,CtorRef,ParentKind,ParentRow,Value
+   Asm             45,161 Freq   ->    36,160  Freq + Ppm(CtorDef?)
+   ParentKind      22,746 Fixed  ->     8,895  Freq + Ppm(CtorRef, CtorDef)
+   ParentRow      128,949 Int    ->   117,125  Int + Split(CtorRef, Asm)
+   CtorDef?         9,200 Fixed  ->     9,200  Fixed
+   CtorDef         16,448 Freq   ->    16,007  NarrowEven[Type→Asm=Asm] + Ppm(Asm)
+   CtorRef?         9,200 Fixed  ->         1  Freq + Strict(CtorDef?)
+   CtorRef         61,927 Freq   ->    24,521  NarrowEven[ParentRef→Asm=Asm(例外あり)] + Ppm(Asm)
+   Value           51,376 Fixed  ->    22,921  Freq + Ppm(CtorRef, CtorDef)

@@ -1,0 +1,40 @@
+# sizes sales: 5 表、14 列(ほかに有無の印 0)、314,071 行。準備 0.5 秒
+値の一覧(どの方法でも同じ) 3,455 バイト。以下の大きさは見出しを含み、一覧を除く。全部、復号で確認した
+  全候補の総当たり 3.2 秒、候補 686
+  すべて Frequent か Int                               1,239,524  一覧込み   1,242,979
+  列ごとに最良の単独の書き方                                      966,280  一覧込み     969,735
+  +候補の絞り込み                                           854,648  一覧込み     858,103
+  +前の行・兄弟                                            834,367  一覧込み     837,822
+  +同じ行の列(絞り込みと兄弟も)                                   592,646  一覧込み     596,101
+  +親の列                                               587,984  一覧込み     591,439
+  +列どうしの差(=全部、順は最良)                                  586,106  一覧込み     589,561
+  全部、宣言の順                                            586,106  一覧込み     589,561
+  全部、得の大きい組から                                        586,106  一覧込み     589,561
+  全部、ただし絞り込みなし                                       590,624  一覧込み     594,079
+  全部、ただし Ppm なし                                      591,616  一覧込み     595,071
+  全部、ただし Split なし                                    586,106  一覧込み     589,561
+  全部、ただし Last なし                                     586,106  一覧込み     589,561
+  全部、ただし Strict なし                                   586,139  一覧込み     589,594
+  関係は Ppm だけ                                         588,020  一覧込み     591,475
+  全部+文脈 2 列まで                                        586,106  一覧込み     589,561
+  2 列の総当たり 13.9 秒
+列ごと: 行数、単独の最良(バイト)、関係を使った最良、選んだ書き方
+ [Customer] 20,000 行、順 Rank
+   Rank             5,001 Even   ->     5,001  Even
+ [Address] 49,706 行、順 Customer,City
+   Customer         5,061 Runs   ->     5,061  Runs + Last(文脈なし)
+   City            65,555 Even   ->    65,555  Even
+ [Product] 5,000 行、順 Price,Category
+   Price            7,267 Even   ->     7,267  Even
+   Category         3,327 Even   ->     3,327  Even
+ [Order] 60,000 行、順 Customer,Address,Date,Ship
+   Customer       107,158 Even   ->   107,158  Even
+   Address        116,647 Freq   ->     5,013  NarrowFreq[Customer=Customer]
+   Date             1,368 Delta  ->     1,368  Delta + Last(文脈なし)
+   Ship            22,754 Delta  ->    17,629  Int + Diff(Date)符号1
+ [Line] 179,365 行、順 Order,No,Product,Qty,UnitPrice
+   Order           17,605 Runs   ->    17,605  Runs + Last(文脈なし)
+   No              20,283 Runs   ->         1  Runs + Strict(兄弟の位置)
+   Product        268,759 Freq   ->   268,759  Freq
+   Qty             66,540 Fixed  ->    66,540  Fixed
+   UnitPrice      258,931 Freq   ->    15,793  Even + Ppm(Product→Price)

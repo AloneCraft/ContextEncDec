@@ -1,0 +1,5 @@
+.NET 10.0.16 AVX2=True
+     1Œ: ‘ ’¼Ú        801 / MemoryPack “à        974 / ApexPack “à        828 ns | “Ç ’¼Ú        959 / MemoryPack “à       1148 / ApexPack “à        852 ns
+   100Œ: ‘ ’¼Ú      60953 / MemoryPack “à      61419 / ApexPack “à      62548 ns | “Ç ’¼Ú      63736 / MemoryPack “à      66166 / ApexPack “à      64630 ns
+ 10000Œ: ‘ ’¼Ú    4768350 / MemoryPack “à    4794950 / ApexPack “à    4871100 ns | “Ç ’¼Ú    4733150 / MemoryPack “à    4737300 / ApexPack “à    4859550 ns
+1Œ‚¾‚¯(ŒğŒİ‚É 2,500 ‰ñA’†‰›’l): ‘ ’¼Ú 1192 / MemoryPack “à 1412 / ApexPack “à 1432 / MemoryPack ‚¾‚¯ 78 ns | “Ç ’¼Ú 1266 / 1438 / 1397 / 100 ns

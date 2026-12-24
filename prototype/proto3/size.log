@@ -1,0 +1,7 @@
+.NET 10.0.16 AVX2=True
+状態の大きさ 171 KiB
+n=     1 MemoryPack       52 ApexPack       41 | +Brotli4       56 +Brotli11      56 | 構造のみ       24 文脈      25 文脈+事前学習    12 (学習結果 12538 B)
+n=    10 MemoryPack      484 ApexPack      401 | +Brotli4      241 +Brotli11     219 | 構造のみ      172 文脈     132 文脈+事前学習    62 (学習結果 12948 B)
+n=   100 MemoryPack     4804 ApexPack     4001 | +Brotli4     1541 +Brotli11    1266 | 構造のみ     1349 文脈     798 文脈+事前学習   479 (学習結果 13014 B)
+n=  1000 MemoryPack    48004 ApexPack    40003 | +Brotli4    12447 +Brotli11    9885 | 構造のみ    11626 文脈    5163 文脈+事前学習  4024 (学習結果 13012 B)
+n=100000 MemoryPack  4800004 ApexPack  4000005 | +Brotli4  1116061 +Brotli11  798786 | 構造のみ  1076955 文脈  359025 文脈+事前学習     0 (学習結果 0 B)
