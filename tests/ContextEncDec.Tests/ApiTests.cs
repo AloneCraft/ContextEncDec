@@ -1,6 +1,6 @@
 namespace ContextEncDec.Tests;
 
-/// <summary>公開する型が、仕様書 9 章のうち段階 2 までの分であること。</summary>
+/// <summary>公開する型の一覧。メンバーまで含めた 9 章との照合は、ContextEncDec.Hosts.Tests の ApiTests で行う。</summary>
 public class ApiTests
 {
     [Fact]

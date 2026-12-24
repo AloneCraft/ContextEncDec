@@ -83,7 +83,7 @@ public class StateTests
     {
         // 段階的なコンパイルや GC の後には、実行環境が呼出し先の控えを作り直し、数キロバイトを確保することがある。
         // どちらも起きないようにした別のプロセスで、1 回ごとに、ちょうど 0 バイトであることを確かめる。
-        Assert.Equal(["writes 735"], await ProbeProcess.Run("DOTNET_TieredCompilation", "allocations"));
+        Assert.Equal(["writes 784"], await ProbeProcess.Run("DOTNET_TieredCompilation", "allocations"));
     }
 
     [Fact]

@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- MemoryPack と ApexPack の中で使う型とモデル。単独で起動すると、書いた結果のハッシュや確保した量を表示する。 -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFrameworks>net9.0;net10.0;net11.0</TargetFrameworks>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MemoryPack" Version="1.22.0" />
+    <PackageReference Include="ApexPack.Core" Version="1.0.1" />
+    <PackageReference Include="ApexPack.Generator" Version="1.0.1" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/ContextEncDec.ApexPack/ContextEncDec.ApexPack.csproj" />
+    <ProjectReference Include="../../src/ContextEncDec.MemoryPack/ContextEncDec.MemoryPack.csproj" />
+    <ProjectReference Include="../ContextEncDec.Probe/ContextEncDec.Probe.csproj" />
+    <EmbeddedResource Include="Priors/*.ctxprior" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

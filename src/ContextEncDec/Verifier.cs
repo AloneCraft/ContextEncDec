@@ -3,11 +3,21 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace ContextEncDec;
 
+/// <summary>使った表の番号を受け取る。</summary>
+internal abstract class TableLog
+{
+    /// <summary>モデル 1 つ分の番号を決める。親、子を登録順に呼ぶ。</summary>
+    public abstract int NextModel(int symbolTables, int bitTables);
+
+    /// <summary>表が 1 回引かれた。</summary>
+    public abstract void AddTable(int model, bool bit, int index);
+}
+
 /// <summary>
 /// 使った表の番号、確率表を使わない記号の範囲、書いた(読んだ)記号の値を、使った順に記録する。
 /// 手本を渡すと、記録する代わりに手本と比べ、最初に違った所を覚える。
 /// </summary>
-internal sealed class CallLog(CallLog? expected = null)
+internal sealed class CallLog(CallLog? expected = null) : TableLog
 {
     private const int SymbolTable = 1, BitTable = 2, RawBits = 3, UniformRange = 4, CountedTotal = 5, OperationValue = 6;
 
@@ -19,9 +29,9 @@ internal sealed class CallLog(CallLog? expected = null)
     /// <summary>書いた記号の数。</summary>
     public int Operations { get; private set; }
 
-    public int NextModel() => _models++;
+    public override int NextModel(int symbolTables, int bitTables) => _models++;
 
-    public void AddTable(int model, bool bit, int index) => Add(bit ? BitTable : SymbolTable, (ulong)(uint)model << 32 | (uint)index);
+    public override void AddTable(int model, bool bit, int index) => Add(bit ? BitTable : SymbolTable, (ulong)(uint)model << 32 | (uint)index);
     public void AddRaw(int bits) => Add(RawBits, (uint)bits);
     public void AddUniform(uint n) => Add(UniformRange, n);
     public void AddCounted(long total) => Add(CountedTotal, (ulong)total);

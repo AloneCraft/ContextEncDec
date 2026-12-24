@@ -23,7 +23,13 @@ public static class Results
         yield return ("shop", CheckShop(Shop.Make(100, 600)));
         yield return ("sales-independent", CheckStream(Samples.Sales(1000), 128, independent: true));
         yield return ("sales-stream", CheckStream(Samples.Sales(1000), 128, independent: false));
+        var trained = new ListContext<Sale, SaleContext>();
+        yield return ("sales-prior", Train(trained));
+        yield return ("sales-trained", Check(Samples.Sales(1000), trained, (a, b) => a.SequenceEqual(b)));
     }
+
+    /// <summary>売上を 3 件ずつに分けた見本で学習する。</summary>
+    public static byte[] Train(ListContext<Sale, SaleContext> model) => ContextCoder.Train([.. Samples.Sales(900, seed: 5).Chunk(3).Select(c => c.ToList())], model);
 
     private static byte[] CheckShop(Shop shop)
     {

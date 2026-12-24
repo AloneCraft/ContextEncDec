@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    ApexPack 1.0.1 は nuget.org にない。AloneCraft/ApexPack のタグ v1.0.1 から作ったパッケージを、
+    手元の NuGet の取得元に置いてから復元する。取得元の場所は、このリポジトリには書かない。
+  -->
+  <PropertyGroup>
+    <TargetFrameworks>net9.0;net10.0;net11.0</TargetFrameworks>
+    <RootNamespace>ContextEncDec</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <IsAotCompatible>true</IsAotCompatible>
+    <Description>ContextEncDec を ApexPack のメンバーで使うための部品</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ApexPack.Core" Version="1.0.1" />
+    <ProjectReference Include="../ContextEncDec/ContextEncDec.csproj" />
+  </ItemGroup>
+
+</Project>

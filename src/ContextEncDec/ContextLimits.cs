@@ -12,8 +12,8 @@ public readonly struct ContextLimits(long maxDecodedBytes, int maxDepth)
     private readonly int _maxDepth = maxDepth >= 0 ? maxDepth : throw new ArgumentOutOfRangeException(nameof(maxDepth));
 
     /// <summary>1 通で申告できる大きさの合計(バイト)。</summary>
-    public long MaxDecodedBytes => _maxDecodedBytes > 0 ? _maxDecodedBytes : DefaultDecodedBytes;
+    internal long MaxDecodedBytes => _maxDecodedBytes > 0 ? _maxDecodedBytes : DefaultDecodedBytes;
 
     /// <summary>入れ子の深さの上限。</summary>
-    public int MaxDepth => _maxDepth > 0 ? _maxDepth : DefaultDepth;
+    internal int MaxDepth => _maxDepth > 0 ? _maxDepth : DefaultDepth;
 }

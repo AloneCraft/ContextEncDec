@@ -9,6 +9,25 @@ namespace ContextEncDec.Tests;
 /// </summary>
 internal sealed class SimpleCoder
 {
+    private readonly SimpleState _start;
+
+    /// <summary>表ごとの、記号の出た回数。数えないなら null。</summary>
+    public Dictionary<object, long[]>? Used;
+
+    public SimpleCoder() : this(new SimpleState()) { }
+
+    /// <param name="start">始まりの状態。書いていない表は、宣言したときのままにする。</param>
+    public SimpleCoder(SimpleState start)
+    {
+        _start = start;
+        foreach (var (name, words) in start.Words)
+        {
+            var w = WordsOf(name);
+            foreach (string word in words) { w.At[word] = w.Known.Count; w.Known.Add(word); }
+            w.Fixed = words.Length;
+        }
+    }
+
     public ulong Low, Range = ulong.MaxValue;
     private readonly List<uint> _words = [];
 
@@ -71,10 +90,12 @@ internal sealed class SimpleCoder
     // ---- 表 ----
     private static int Rate(int n) => Math.Min(6, (int)Math.Floor(Math.Log2(n + 1)) + 1);
 
-    private sealed class Table(int kinds)
+    public static int[] Even(int kinds) => [.. Enumerable.Range(0, 15).Select(i => i + 1 >= kinds ? 32768 : (i + 1) * 32768 / kinds)];
+
+    private sealed class Table(int[] start, int n)
     {
-        private readonly int[] _c = [.. Enumerable.Range(0, 15).Select(i => i + 1 >= kinds ? 32768 : (i + 1) * 32768 / kinds)];
-        private int _n;
+        private readonly int[] _c = [.. start];
+        private int _n = n;
         public int F(int i) => _c[i] - (_c[i] >> 9) + 4 * (i + 1);
         public void Learn(int s)
         {
@@ -103,8 +124,24 @@ internal sealed class SimpleCoder
     // 表は、使う所の名前で引く。宣言の順番や番号の計算には頼らない。
     private readonly Dictionary<object, Table> _tables = [];
     private readonly Dictionary<object, Coin> _coins = [];
-    private void Symbol(int s, int kinds, object key) => Symbol(s, _tables.TryGetValue(key, out var t) ? t : _tables[key] = new Table(kinds));
-    private void Bit(bool one, object key) => Bit(one, _coins.TryGetValue(key, out var m) ? m : _coins[key] = new Coin());
+    private void Symbol(int s, int kinds, object key)
+    {
+        var (c, n) = _start.Tables.GetValueOrDefault(key, (Even(kinds), 0));
+        Count(key, s);
+        Symbol(s, _tables.TryGetValue(key, out var t) ? t : _tables[key] = new Table(c, n));
+    }
+    private void Bit(bool one, object key)
+    {
+        var (p0, n) = _start.Coins.GetValueOrDefault(key, (32768, 0));
+        Count(key, one ? 1 : 0);
+        Bit(one, _coins.TryGetValue(key, out var m) ? m : _coins[key] = new Coin { P0 = p0, N = n });
+    }
+    private void Count(object key, int s)
+    {
+        if (Used is null) return;
+        if (!Used.TryGetValue(key, out long[]? n)) n = Used[key] = new long[16];
+        n[s]++;
+    }
 
     // ---- 値 ----
     private void Integer(object name, ulong v, int context)
@@ -133,6 +170,7 @@ internal sealed class SimpleCoder
         public readonly List<string> Known = [];
         public readonly Dictionary<string, int> At = [];
         public long Chars;
+        public int Fixed;
         public List<byte> Past = [];
         public Dictionary<uint, int> Where = [];
     }
@@ -157,7 +195,12 @@ internal sealed class SimpleCoder
         Integer((name, "バイト数"), (ulong)bytes.Length, 0);
 
         Bytes(name, w, [], bytes, repeats);
-        if (w.Known.Count >= 65536 || w.Chars > 4194304) { w.Known.Clear(); w.At.Clear(); w.Chars = 0; }
+        if (w.Known.Count - w.Fixed >= 65536 || w.Chars > 4194304)
+        {
+            string[] keep = [.. w.Known.Take(w.Fixed)];
+            w.Known.Clear(); w.At.Clear(); w.Chars = 0;
+            foreach (string word in keep) { w.At[word] = w.Known.Count; w.Known.Add(word); }
+        }
         w.At[v] = w.Known.Count;
         w.Known.Add(v);
         w.Chars += v.Length;
@@ -306,9 +349,9 @@ internal sealed class SimpleCoder
         if (low > 0) Uniform((uint)(v - (p << low)), (uint)Math.Min(1L << low, n - (p << low)));
     }
 
-    public static byte[] Encode(ModelSpec[] specs, Op[] ops)
+    public static byte[] Encode(ModelSpec[] specs, Op[] ops, SimpleState? start = null)
     {
-        var c = new SimpleCoder();
+        var c = new SimpleCoder(start ?? new SimpleState());
         c.Write(specs, ops);
         return c.Finish();
     }

@@ -2,35 +2,44 @@ using ContextEncDec;
 
 namespace ContextEncDec.Probe;
 
-/// <summary>2 回目からの書込みで確保した量を、1 回ごとに調べる。</summary>
-public static class Allocations
+/// <summary>同じ書込みを繰り返し、2 回目からの 1 回ごとに確保した量を調べる。</summary>
+public sealed class AllocationMeter
 {
     private const int Times = 50;
 
+    private readonly List<string> _found = [];
+    private int _writes;
+
     /// <summary>「名前 何回目 確保した量」を、確保があった回だけ返す。最後に、調べた回数を返す。</summary>
+    public IEnumerable<string> Lines => [.. _found, $"writes {_writes}"];
+
+    public void Measure(string name, Action write)
+    {
+        // GC が起きると、実行環境がジェネリックな仮想メソッドの呼出し先の控えを捨て、次の呼出しで作り直す。
+        // その数キロバイトが混じらないように、GC の起きない区間で調べる。区間に入るときの GC の後に、1 回書いておく。
+        if (!GC.TryStartNoGCRegion(8 << 20)) throw new InvalidOperationException("GC を止められません。");
+        write();
+        for (int i = 2; i <= Times; i++, _writes++)
+        {
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            write();
+            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            if (allocated != 0) _found.Add($"{name} {i} {allocated}");
+        }
+        GC.EndNoGCRegion();                 // 途中で GC が起きていたら、ここで例外になる
+    }
+}
+
+/// <summary>このライブラリだけを使う書込みの、2 回目からの確保。</summary>
+public static class Allocations
+{
     public static IEnumerable<string> Lines()
     {
-        List<string> found = [];
-        int writes = 0;
+        var meter = new AllocationMeter();
         void Run<T>(string name, T value, ContextModel<T> model)
         {
             var buffer = new byte[1 << 20];
-            Measure(name, () => Write(value, model, buffer));
-        }
-        void Measure(string name, Action write)
-        {
-            // GC が起きると、実行環境がジェネリックな仮想メソッドの呼出し先の控えを捨て、次の呼出しで作り直す。
-            // その数キロバイトが混じらないように、GC の起きない区間で調べる。区間に入るときの GC の後に、1 回書いておく。
-            if (!GC.TryStartNoGCRegion(8 << 20)) throw new InvalidOperationException("GC を止められません。");
-            write();
-            for (int i = 2; i <= Times; i++, writes++)
-            {
-                long before = GC.GetAllocatedBytesForCurrentThread();
-                write();
-                long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-                if (allocated != 0) found.Add($"{name} {i} {allocated}");
-            }
-            GC.EndNoGCRegion();             // 途中で GC が起きていたら、ここで例外になる
+            meter.Measure(name, () => Write(value, model, buffer));
         }
         Run("sales", Samples.Sales(500), new ListContext<Sale, SaleContext>());
         Run("words", Samples.Words(500), new ListContext<string?>(new WordContext(false)));
@@ -48,10 +57,14 @@ public static class Allocations
             var target = new MemoryStream(new byte[4 << 20]);
             var writer = new ContextStreamWriter<Sale>(target, new SaleContext(), independent);
             var block = Samples.Sales(500).ToArray();
-            Measure(independent ? "stream-independent" : "stream", () => writer.WriteBlock(block));
+            meter.Measure(independent ? "stream-independent" : "stream", () => writer.WriteBlock(block));
             writer.Complete();
         }
-        return [.. found, $"writes {writes}"];
+        // 学習のすぐ後のモデルと、学習に使った 1 通。
+        var trained = new ListContext<Sale, SaleContext>();
+        ContextCoder.Train([.. Samples.Sales(600).Chunk(3).Select(c => c.ToList())], trained);
+        Run("trained", Samples.Sales(500), trained);
+        return meter.Lines;
     }
 
     private static void Write<T>(T value, ContextModel<T> model, byte[] buffer)

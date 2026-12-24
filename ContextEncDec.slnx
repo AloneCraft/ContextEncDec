@@ -1,8 +1,12 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/ContextEncDec/ContextEncDec.csproj" />
+    <Project Path="src/ContextEncDec.ApexPack/ContextEncDec.ApexPack.csproj" />
+    <Project Path="src/ContextEncDec.MemoryPack/ContextEncDec.MemoryPack.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/ContextEncDec.Hosts.Probe/ContextEncDec.Hosts.Probe.csproj" />
+    <Project Path="tests/ContextEncDec.Hosts.Tests/ContextEncDec.Hosts.Tests.csproj" />
     <Project Path="tests/ContextEncDec.Probe/ContextEncDec.Probe.csproj" />
     <Project Path="tests/ContextEncDec.Tests/ContextEncDec.Tests.csproj" />
   </Folder>

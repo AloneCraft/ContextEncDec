@@ -9,6 +9,7 @@ namespace ContextEncDec;
 internal struct TableStore<T>() where T : unmanaged
 {
     private T[] _start = [];
+    private readonly List<(int End, T Value)> _initial = [];      // 宣言した順の、初期値とその終わりの番号
     private T[] _live = [];          // Seal までは空。使おうとすると気づける
     private int[] _touched = [];     // 使った表の番号。あふれたら、全部を戻す
     private int _touchedCount;
@@ -25,6 +26,7 @@ internal struct TableStore<T>() where T : unmanaged
         int first = Count, end = checked(first + count);
         if (_start.Length < end) Array.Resize(ref _start, (int)Math.Max(end, Math.Min(_start.Length * 2L, Array.MaxLength)));
         _start.AsSpan(first, count).Fill(initial);
+        _initial.Add((end, initial));
         Count = end;
         return first;
     }
@@ -35,6 +37,30 @@ internal struct TableStore<T>() where T : unmanaged
         Array.Resize(ref _start, Count);
         _live = _start.AsSpan().ToArray();
         _touched = Count == 0 ? [] : new int[Math.Max(64, Count / 4)];
+    }
+
+    /// <summary>宣言したときの初期値を、新しい配列に作る。</summary>
+    public readonly T[] Initial()
+    {
+        var tables = new T[Count];
+        int at = 0;
+        foreach (var (end, value) in _initial)
+        {
+            tables.AsSpan(at, end - at).Fill(value);
+            at = end;
+        }
+        return tables;
+    }
+
+    /// <summary>出発点そのもの。書き換えない。</summary>
+    public readonly T[] CurrentStart() => _start;
+
+    /// <summary>出発点を入れ替え、その状態から始める。渡した配列は、この後に書き換えない。</summary>
+    public void SetStart(T[] start)
+    {
+        _start = start;
+        start.CopyTo(_live, 0);
+        _touchedCount = 0;
     }
 
     /// <summary>出発点へ戻す。費用は表の総量ではなく、使った量で決まる。</summary>

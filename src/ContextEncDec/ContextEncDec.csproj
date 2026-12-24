@@ -13,6 +13,8 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="ContextEncDec.MemoryPack" />
+    <InternalsVisibleTo Include="ContextEncDec.ApexPack" />
     <InternalsVisibleTo Include="ContextEncDec.Tests" />
   </ItemGroup>
 

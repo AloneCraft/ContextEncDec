@@ -35,6 +35,12 @@ public static class Golden
         using (var stream = File.Create(Path.Combine(folder, "shop.bin"))) shop.Write(stream, 25);
         foreach (bool independent in new[] { false, true })
             File.WriteAllBytes(Path.Combine(folder, independent ? "sales-independent.bin" : "sales-stream.bin"), Results.SalesStream(Samples.Sales(200), 50, independent));
+        // 学習の結果は、ライブラリの版で変わってよい。一度置いたファイルは作り直さず、いつまでも読めることを確かめる。
+        string prior = Path.Combine(folder, "sales.ctxprior");
+        if (!File.Exists(prior)) File.WriteAllBytes(prior, Results.Train(new()));
+        var trained = new ListContext<Sale, SaleContext>();
+        trained.LoadPrior(File.ReadAllBytes(prior));
+        File.WriteAllBytes(Path.Combine(folder, "sales-trained.bin"), ContextCoder.Encode(Samples.Sales(200), trained));
         File.WriteAllLines(Path.Combine(folder, "results.txt"), Results.Lines());
     }
 

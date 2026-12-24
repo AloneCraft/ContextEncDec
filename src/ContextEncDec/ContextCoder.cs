@@ -61,6 +61,24 @@ public static class ContextCoder
     }
 
     /// <summary>
+    /// 見本から、小さい 1 通でもよく縮む出発点を作る。終わった後の <paramref name="model"/> は、結果を読み込んだ状態になる。
+    /// 結果には見本の文字列がそのまま入るので、秘密の文字列は見本から除く。
+    /// </summary>
+    /// <param name="messages">見本。本番の 1 通と同じ単位に分けて渡す。</param>
+    /// <param name="model">学習させるモデル。読む側も、同じ形のモデルを使う。</param>
+    /// <param name="confidence">学習の始まりの回数(0〜31)。大きいほど、見本の出やすさを長く信じる。</param>
+    /// <param name="minimumWordCount">この回数以上出た文字列を、初めから覚えておく(1 以上)。</param>
+    /// <returns>ファイルに保存できるバイト列。<see cref="ContextModel.LoadPrior"/> で読み込む。</returns>
+    public static byte[] Train<T>(IReadOnlyCollection<T> messages, ContextModel<T> model, int confidence = 3, int minimumWordCount = 5)
+    {
+        ArgumentNullException.ThrowIfNull(messages);
+        ArgumentNullException.ThrowIfNull(model);
+        if (confidence is < 0 or > 31) throw new ArgumentOutOfRangeException(nameof(confidence), confidence, "学習の始まりの回数は 0〜31 にしてください。");
+        ArgumentOutOfRangeException.ThrowIfLessThan(minimumWordCount, 1);
+        return Trainer.Run(messages, model, confidence, minimumWordCount);
+    }
+
+    /// <summary>
     /// 手書きのモデルの間違いを探す。間違いがあれば <see cref="InvalidOperationException"/> で知らせる。
     /// 試験で、作ったばかりのモデルと、既定値でない値を含む数十件以上のデータを渡して呼ぶ。
     /// </summary>

@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Runtime.InteropServices;
 
 namespace ContextEncDec;
 
@@ -9,16 +10,18 @@ namespace ContextEncDec;
 public sealed class TextModel : IResettable
 {
     private const int KnownKind = 0, Utf8Kind = 1, Utf16Kind = 2, NullKind = 3;
-    private const int MaxWords = 65536, MaxWordChars = 4_194_304;
+    private const int MaxWords = 65536, MaxWordChars = 4_194_304, MaxFixed = 4096;
 
     private readonly SymbolModel _kind;
     private readonly IntModel _back, _length;            // 登録済みの番号、バイト数
     private readonly ByteCoding _content;
 
-    // 登録済みの文字列
+    // 登録済みの文字列。先頭の _fixed 個は事前学習で決めたもので、忘れない。
     private readonly Dictionary<string, int> _numbers = [];
     private readonly List<string> _words = [];
-    private long _wordChars;
+    private int _fixed;
+    private long _wordChars;                             // 固定の文字列は数えない
+    private Dictionary<string, int>? _uses;              // 文字列の出た回数。事前学習の見本を数えるときだけ使う
 
     // 作業用の領域
     private byte[] _bytes = new byte[64];
@@ -44,6 +47,7 @@ public sealed class TextModel : IResettable
         int kind = 0, number = 0, length = 0;
         if (!TC.IsDecoding)
         {
+            if (_uses is not null && value is not null) CollectionsMarshal.GetValueRefOrAddDefault(_uses, value, out _)++;
             if (value is null) kind = NullKind;
             else if (_numbers.TryGetValue(value, out number)) kind = KnownKind;
             else kind = ToBytes(value, out length);
@@ -66,7 +70,7 @@ public sealed class TextModel : IResettable
 
         string text = TC.IsDecoding ? ToText(kind, length) : value!;
         if (TC.IsDecoding && _numbers.ContainsKey(text)) Throw.Corrupt("登録済みの文字列が、もう一度書かれています。");
-        if (_words.Count >= MaxWords || _wordChars > MaxWordChars) ForgetWords();
+        if (_words.Count - _fixed >= MaxWords || _wordChars > MaxWordChars) ForgetWords();
         _numbers.Add(text, _words.Count);
         _words.Add(text);
         _wordChars += text.Length;
@@ -93,7 +97,35 @@ public sealed class TextModel : IResettable
         return new string(_chars, 0, length / 2);
     }
 
-    long IResettable.WorkBytes => _bytes.Length + _chars.Length * 2L + _content.WorkBytes + _words.Capacity * 8L + _numbers.Capacity * 28L;
+    // ---- 事前学習 ----
+
+    /// <summary>固定の文字列。番号の小さい順ではなく、登録した順(よく出るものほど後ろ)。</summary>
+    internal string[] Fixed => [.. CollectionsMarshal.AsSpan(_words)[.._fixed]];
+
+    /// <summary>固定の文字列を入れ替え、覚えた文字列は忘れる。</summary>
+    internal void SetFixed(string[] words)
+    {
+        _numbers.Clear();
+        _words.Clear();
+        foreach (string word in words)
+        {
+            _numbers.Add(word, _words.Count);
+            _words.Add(word);
+        }
+        _fixed = words.Length;
+        _wordChars = 0;
+    }
+
+    /// <summary>文字列の出た回数を数え始めるか、終える。</summary>
+    internal void CountUses(bool on) => _uses = on ? [] : null;
+
+    /// <summary>数えた中から、固定の文字列を選ぶ。回数が同じなら文字の番号の順に並べ、同じ見本から同じファイルができるようにする。</summary>
+    internal string[] ChooseFixed(int minimumCount) =>
+        [.. _uses!.Where(use => use.Value >= minimumCount && Utf8Text.TryEncode(use.Key, ref _bytes, out _))
+            .OrderBy(use => use.Value).ThenBy(use => use.Key, StringComparer.Ordinal).TakeLast(MaxFixed).Select(use => use.Key)];
+
+    // 登録した文字列そのものも、次に使うまで持ち続けるので数える。
+    long IResettable.WorkBytes => _bytes.Length + _chars.Length * 2L + _content.WorkBytes + _words.Capacity * 8L + _numbers.Capacity * 28L + _wordChars * 2;
 
     void IResettable.Reset()
     {
@@ -103,8 +135,16 @@ public sealed class TextModel : IResettable
 
     private void ForgetWords()
     {
-        _numbers.Clear();
-        _words.Clear();
+        if (_fixed == 0)
+        {
+            _numbers.Clear();
+            _words.Clear();
+        }
+        else
+        {
+            for (int i = _fixed; i < _words.Count; i++) _numbers.Remove(_words[i]);
+            _words.RemoveRange(_fixed, _words.Count - _fixed);
+        }
         _wordChars = 0;
     }
 }

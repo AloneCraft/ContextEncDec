@@ -3,6 +3,7 @@ using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using System.Text;
 
 namespace ContextEncDec;
 
@@ -29,9 +30,9 @@ public abstract class ContextModel
     private readonly List<IResettable> _kept = [];
     private readonly List<TextModel> _texts = [];
     private readonly List<ContextModel> _children = [];
-    private bool _sealed, _hasKeys;
+    private bool _sealed, _ready, _hasKeys;        // _ready は、Prior の読込みが済んだこと
     private long _generation;        // 初期化した回数
-    private CallLog? _log;           // Verify のときだけ使う
+    private TableLog? _log;          // Verify と Train のときだけ使う
     private int _logNumber;
 
     /// <summary>モデルを作る。</summary>
@@ -241,6 +242,7 @@ public abstract class ContextModel
     {
         get
         {
+            if (!_ready) Prepare();
             using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             AddFingerprint(hash);
             return BinaryPrimitives.ReadUInt64LittleEndian(hash.GetHashAndReset());
@@ -257,6 +259,8 @@ public abstract class ContextModel
         hash.AppendData(head);
         AddNumbers(hash, MemoryMarshal.Cast<Cdf16, ushort>(_symbols.Start));       // 累積値 15 個と学習回数
         AddNumbers(hash, MemoryMarshal.Cast<BitModel, ushort>(_bits.Start));       // 確率と学習回数
+        foreach (var text in _texts)
+            foreach (string word in text.Fixed) hash.AppendData(Encoding.Unicode.GetBytes(word + '\0'));
         foreach (var child in _children) child.AddFingerprint(hash);
     }
 
@@ -313,7 +317,7 @@ public abstract class ContextModel
     /// <summary>1 通の始まりの状態へ戻す。前回が例外で終わっていてもよい。</summary>
     public void Reset()
     {
-        if (!_sealed) Seal();
+        if (!_ready) Prepare();
         _generation++;
         _symbols.Reset();
         _bits.Reset();
@@ -325,13 +329,88 @@ public abstract class ContextModel
     /// <summary><see cref="Keep{T}"/> で表せない持ち越しを使うときだけ上書きし、初期値へ戻す。</summary>
     protected virtual void OnReset() { }
 
+    /// <summary>宣言を締め切る。子の分も行う。</summary>
     private void Seal()
     {
+        foreach (var child in _children) child.Seal();
+        if (_sealed) return;
         if (Plan is 0 or > MaxPlan) throw new InvalidOperationException($"計画番号 {Plan} は使えません。1〜{MaxPlan} にしてください。");
         _symbols.Seal();
         _bits.Seal();
         _sealed = true;
     }
+
+    // ---- 事前学習 ----
+
+    /// <summary>
+    /// 事前学習の結果(<see cref="ContextCoder.Train"/> の戻り値)。上書きすると、MemoryPack や ApexPack の中でも使われる。
+    /// 足したときも作り直したときも、必ず <see cref="Plan"/> を増やす。子として登録されたときは、親に事前学習があれば使われない。
+    /// </summary>
+    protected virtual ReadOnlySpan<byte> Prior => default;
+
+    /// <summary>
+    /// 事前学習の結果を読み込み、1 通の始まりの状態にする。作ったときと同じ形のモデルでしか読めない。
+    /// 失敗したら <see cref="InvalidDataException"/> で知らせ、呼ぶ前の状態を保つ。
+    /// </summary>
+    /// <param name="bytes"><see cref="ContextCoder.Train"/> の戻り値。</param>
+    public void LoadPrior(ReadOnlySpan<byte> bytes)
+    {
+        SetStart(PriorFile.Read(bytes, InitialState()));
+        Reset();
+    }
+
+    // 失敗したら _ready にならないので、次に使おうとしたときも同じ例外になる。学習なしのまま書き始めると、相手が別の値を読む。
+    private void Prepare()
+    {
+        var prior = Prior;
+        if (!prior.IsEmpty)
+        {
+            SetStart(PriorFile.Read(prior, InitialState()));
+            return;
+        }
+        Seal();
+        foreach (var child in _children) if (!child._ready) child.Prepare();
+        _ready = true;
+    }
+
+    /// <summary>宣言したときの状態。事前学習は入らない。</summary>
+    internal StartState InitialState()
+    {
+        Seal();
+        return new StartState(_symbols.Initial(), _bits.Initial(), [.. _texts.Select(_ => Array.Empty<string>())], [.. _children.Select(child => child.InitialState())]);
+    }
+
+    /// <summary>今の、1 通の始まりの状態。</summary>
+    internal StartState CurrentStart()
+    {
+        Seal();
+        return new StartState(_symbols.CurrentStart(), _bits.CurrentStart(), [.. _texts.Select(text => text.Fixed)], [.. _children.Select(child => child.CurrentStart())]) { Ready = _ready };
+    }
+
+    /// <summary>1 通の始まりの状態を入れ替える。途中で失敗することはない。</summary>
+    internal void SetStart(StartState state)
+    {
+        _symbols.SetStart(state.Symbols);
+        _bits.SetStart(state.Bits);
+        for (int i = 0; i < _texts.Count; i++) _texts[i].SetFixed(state.Words[i]);
+        for (int i = 0; i < _children.Count; i++) _children[i].SetStart(state.Children[i]);
+        _generation++;                       // 使っている途中の Stream に気づかせる
+        _ready = state.Ready;
+    }
+
+    /// <summary>見本の文字列の出た回数を、数え始めるか、終える。</summary>
+    internal void CountWords(bool on)
+    {
+        foreach (var text in _texts) text.CountUses(on);
+        foreach (var child in _children) child.CountWords(on);
+    }
+
+    /// <summary><paramref name="state"/> に、数えた中から選んだ固定の文字列を足す。</summary>
+    internal StartState WithFrequentWords(StartState state, int minimumCount) =>
+        new(state.Symbols, state.Bits, [.. _texts.Select(text => text.ChooseFixed(minimumCount))],
+            [.. _children.Select((child, i) => child.WithFrequentWords(state.Children[i], minimumCount))]);
+
+    // ---- 表 ----
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal ref Cdf16 SymbolTable(int i)
@@ -348,10 +427,10 @@ public abstract class ContextModel
     }
 
     /// <summary>使った表の記録を始める。null なら終える。</summary>
-    internal void SetLog(CallLog? log)
+    internal void SetLog(TableLog? log)
     {
         _log = log;
-        _logNumber = log?.NextModel() ?? 0;
+        _logNumber = log?.NextModel(_symbols.Count, _bits.Count) ?? 0;
         foreach (var child in _children) child.SetLog(log);
     }
 }

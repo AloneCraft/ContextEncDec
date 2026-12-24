@@ -30,6 +30,14 @@ public class GoldenTests
     }
 
     [Fact]
+    public void 保存した事前学習の見本を読める()
+    {
+        byte[] prior = File.ReadAllBytes(PathOf("sales.ctxprior"));
+        ListContext<Sale, SaleContext> Load() { var model = new ListContext<Sale, SaleContext>(); model.LoadPrior(prior); return model; }
+        CheckFile<List<Sale>, List<Sale>>("sales", "sales-trained", f => f, _ => Load(), (a, b) => a.Count == 200 && a.SequenceEqual(b));
+    }
+
+    [Fact]
     public void 保存したStreamの見本を読める()
     {
         var shop = JsonSerializer.Deserialize<Shop>(File.ReadAllText(PathOf("shop.json")))!;

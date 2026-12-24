@@ -43,10 +43,11 @@ public sealed class ScriptContext : ContextModel<Op[]>
 
     public override Op[] Code<TC>(ref TC c, Op[] value)
     {
-        var read = new Op[_ops.Length];
-        for (int i = 0; i < _ops.Length; i++)
+        var ops = TC.IsDecoding ? _ops : value;
+        var read = new Op[ops.Length];
+        for (int i = 0; i < ops.Length; i++)
         {
-            var op = _ops[i];
+            var op = ops[i];
             var v = TC.IsDecoding ? op with { Value = 0, Text = op.Kind == 'k' ? op.Text : null } : value[i];      // 復号では、値だけを隠す
             read[i] = op.Kind switch
             {
