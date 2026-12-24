@@ -15,6 +15,9 @@ public static class Allocations
         void Run<T>(string name, T value, ContextModel<T> model)
         {
             var buffer = new byte[1 << 20];
+            // GC が起きると、実行環境がジェネリックな仮想メソッドの呼出し先の控えを捨て、次の呼出しで作り直す。
+            // その数キロバイトが混じらないように、GC の起きない区間で調べる。区間に入るときの GC の後に、1 回書いておく。
+            if (!GC.TryStartNoGCRegion(8 << 20)) throw new InvalidOperationException("GC を止められません。");
             Write(value, model, buffer);
             for (int i = 2; i <= Times; i++, writes++)
             {
@@ -23,6 +26,7 @@ public static class Allocations
                 long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
                 if (allocated != 0) found.Add($"{name} {i} {allocated}");
             }
+            GC.EndNoGCRegion();             // 途中で GC が起きていたら、ここで例外になる
         }
         Run("sales", Samples.Sales(500), new ListContext<Sale, SaleContext>());
         Run("words", Samples.Words(500), new ListContext<string?>(new WordContext(false)));

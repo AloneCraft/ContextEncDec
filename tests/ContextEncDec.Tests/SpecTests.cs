@@ -34,6 +34,19 @@ public class SpecTests
         CheckText(big, repeats: true);                      // 過去のバイトを忘れる上限(1,048,576)も越える
     }
 
+    [Fact]
+    public void 覚えた文字列を忘れる境目がちょうど同じ()
+    {
+        static Op[] Texts(params IEnumerable<string> texts) => [.. texts.Select(t => new Op('t', 0, 0, 0, 0, t))];
+        // 境目の前後で新しい文字列を足し、その後で古いものと新しいものを番号で呼ぶ。忘れる時点が 1 件ずれれば、番号が変わる。
+        foreach (int count in new[] { 65_535, 65_536 })
+            CheckText(Texts([.. Enumerable.Range(0, count).Select(i => i.ToString("x")), "新1", "新2", "0", "新1", "新2", "0", "1"]), repeats: false);
+        foreach (int last in new[] { 1_048_575, 1_048_576, 1_048_577 })             // 文字数の合計が、上限の 1 つ前、ちょうど、1 つ上
+            CheckText(Texts([.. "abc".Select(c => c + new string('k', 1_048_575)), "d" + new string('k', last - 1), "新1", "新2", "新1", "新2"]), repeats: false);
+        foreach (int length in new[] { 1_048_575, 1_048_576, 1_048_577 })           // 繰返し予想が覚える過去のバイト
+            CheckText(Texts(new string('k', length - 26) + "abcdefghijklmnopqrstuvwxyz", "_abcdefghijklmnopqrstuvwxyz", "+abcdefghijklmnopqrstuvwxyz"), repeats: true);
+    }
+
     private static void CheckText(Op[] ops, bool repeats)
     {
         ModelSpec[] specs = [new('t', 1, Repeats: repeats)];

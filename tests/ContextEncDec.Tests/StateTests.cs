@@ -81,8 +81,8 @@ public class StateTests
     [Fact]
     public async Task 二回目からの書込みは確保しない()
     {
-        // .NET 9 では、段階的なコンパイルがコードを差し替えるときに、実行環境が 1 回だけ確保することがある。
-        // それを止めた別のプロセスで、1 回ごとに、ちょうど 0 バイトであることを確かめる。
+        // 段階的なコンパイルや GC の後には、実行環境が呼出し先の控えを作り直し、数キロバイトを確保することがある。
+        // どちらも起きないようにした別のプロセスで、1 回ごとに、ちょうど 0 バイトであることを確かめる。
         Assert.Equal(["writes 392"], await ProbeProcess.Run("DOTNET_TieredCompilation", "allocations"));
     }
 

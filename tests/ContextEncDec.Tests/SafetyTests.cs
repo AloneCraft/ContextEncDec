@@ -36,6 +36,24 @@ public class SafetyTests
         foreach (var style in Enum.GetValues<NumberStyle>()) Cut(Samples.Numbers(style, 70_000, 300), new NumbersContext(style));
     }
 
+    [Fact]
+    public void 終わりを7バイトより多く越えたらその場で例外になる()
+    {
+        // 初めに 8 バイト、その後は 32 ビットを読むごとに 4 バイトを取り込む。越えてよいのは 7 バイトまで(仕様書 6.4 節)。
+        Assert.Throws<InvalidDataException>(() => { new RangeDecoder([]); });
+        for (int length = 1; length <= 40; length++)
+        {
+            int read = 0;
+            try
+            {
+                var d = new RangeDecoder(new byte[length]);
+                for (; read < 100; read++) d.Raw(0, 32);
+            }
+            catch (InvalidDataException) { }
+            Assert.Equal((length + 7 - 8) / 4, read);
+        }
+    }
+
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
