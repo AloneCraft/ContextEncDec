@@ -264,6 +264,83 @@ public class SafetyTests
     }
 
     [Fact]
+    public void UTF8に直せる文字列がUTF16で書かれていてもそのまま読む()
+    {
+        // 正しい書込みでは出てこないが、例外にはしない(仕様書 5.2 節)。
+        foreach (string text in new[] { "", "a", "abc", "日本語", "🍺" })
+        {
+            (int, byte[], ulong, ulong?) utf16 = (2, Encoding.Unicode.GetBytes(text), 0, null), utf8 = (1, Encoding.UTF8.GetBytes(text), 0, null), back = (0, [], 0, null);
+            static string?[] Read(params (int, byte[], ulong, ulong?)[] items) => ContextCoder.Decode(ContextCoder.Encode(items, new ForgedText()), new TextPair(true));
+            Assert.True(Read(utf16, back) is [var first, var second] && first == text && second == text);       // 読んだ後は、ふつうに登録される
+            Assert.Throws<InvalidDataException>(() => Read(utf16, utf8));
+            Assert.Throws<InvalidDataException>(() => Read(utf16, utf16));
+            Assert.NotEqual(ContextCoder.Encode([text, text], new TextPair(true)), ContextCoder.Encode([utf16, back], new ForgedText()));
+        }
+    }
+
+    /// <summary>繰返し予想つきの文字列 1 つを、部品と同じ手順で書く。選んだ予想だけは、当たっていても「外れ」と書く。</summary>
+    private sealed class ForgedRepeats(Func<int, bool> lie) : ForgedRepeatsBase(lie);
+
+    private abstract class ForgedRepeatsBase : ContextModel<string>
+    {
+        private readonly SymbolModel _kind, _byte;
+        private readonly IntModel _length;
+        private readonly FlagModel _hit;
+        private readonly Func<int, bool> _lie;
+        public int Hits;                         // 正しく書けば当たる予想の数
+        protected ForgedRepeatsBase(Func<int, bool> lie) { _lie = lie; _kind = Symbols(4); _length = Integer(); _byte = Symbols(256, 256); _hit = Flag(32); }
+        public override string Code<TC>(ref TC c, string v)
+        {
+            byte[] bytes = Encoding.UTF8.GetBytes(v);
+            _kind.Code(ref c, 1);
+            _length.Code(ref c, (ulong)bytes.Length);
+            var places = new Dictionary<uint, int>();
+            int? guess = null;
+            int run = 0, prev = 0;
+            uint hash = 0;
+            Hits = 0;
+            for (int i = 0; i < bytes.Length; i++)
+            {
+                uint place = hash * 2654435761u >> 16;
+                if (guess is null) { guess = places.TryGetValue(place, out int at) ? at : null; run = 0; }
+                places[place] = i;
+                bool hit = false;
+                if (guess is { } g)
+                {
+                    hit = bytes[g] == bytes[i] && !_lie(Hits++);
+                    _hit.Code(ref c, hit, Math.Min(run, 31));
+                    if (hit) { guess = g + 1; run++; } else { guess = null; run = 0; }
+                }
+                if (!hit) _byte.Code(ref c, bytes[i], prev);
+                prev = bytes[i];
+                hash = hash << 8 | bytes[i];
+            }
+            return v;
+        }
+    }
+
+    [Fact]
+    public void 予想の外れの後に同じバイトが続いてもそのまま読む()
+    {
+        // 正しい書込みでは出てこないが、例外にはしない(仕様書 5.2 節)。
+        const string text = "/usr/lib/a.dll;/usr/lib/b.dll;/usr/lib/a.dll";
+        byte[] right = ContextCoder.Encode(text, new WordContext(true));
+
+        // 偽物の作り方が部品と合っていることを、正しい並びで確かめる。
+        var honest = new ForgedRepeats(_ => false);
+        Assert.Equal(right, ContextCoder.Encode(text, honest));
+        Assert.InRange(honest.Hits, 10, text.Length);
+
+        var lies = Enumerable.Range(0, honest.Hits).Select(at => new ForgedRepeats(i => i == at)).Append(new ForgedRepeats(_ => true));
+        foreach (var forged in lies)
+        {
+            byte[] bytes = ContextCoder.Encode(text, forged);
+            Assert.NotEqual(right, bytes);
+            Assert.Equal(text, ContextCoder.Decode(bytes, new WordContext(true)));
+        }
+    }
+
+    [Fact]
     public void 使わない番号とけた数は読むときに例外になる()
     {
         static byte[] Write(params (int Symbol, int Kinds)[] symbols)
