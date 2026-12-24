@@ -1,7 +1,7 @@
 # ContextEncDec の使い方
 
 文脈に応じて縮める書き方と、MemoryPack・ApexPack・Stream への組み込み方をまとめる。
-仕組みと決まりごとは [仕様書](Specification.md) にある。
+はじめて読む人は、先に [やさしい説明書](Guide.md) を読むとよい。仕組みと決まりごとは [仕様書](Specification.md) にある。
 
 > **状態**: ライブラリはまだ実装していない。
 > **[確認済み]** の付いたコードは、試作(.NET 10)でそのままビルドして動かした。
@@ -36,11 +36,12 @@
 
 | 使い方 | 向いている場面 | 状態 |
 | --- | --- | --- |
-| A. 属性だけ付ける | 普通はこれ。文脈は自動で決まる | [設計] |
+| A. 属性だけ付ける | 普通はこれ。文脈は、属性で指定するか、道具で見本から決める | [設計] |
 | B. 文脈を手で書く | 関係をよく知っていて、細かく決めたい | [確認済み] |
 | C. 符号化器を直接使う | 独自の形式を作る | [確認済み] |
 
 A が作るコードは B と同じ形になる。B を読めば、A の中身もわかる。
+ただし A には、定義にない `enum` の値なども書ける逃げ道が既定で付く。そのため、バイト列は手書きの B と同じにならない。
 
 ## 3. A: 属性だけ付ける [設計]
 
@@ -57,6 +58,7 @@ public partial record Sale
 ```
 
 これで `SaleContext` が作られる。使い方は B とまったく同じ。
+**この段階では、項目どうしの手がかりはまだ付かない。** 大きさは「文脈なし」に近い。次の 2 つのどちらかで手がかりを足す。
 
 ```csharp
 var context = new ListContext<Sale, SaleContext>();
@@ -66,7 +68,7 @@ List<Sale> back = ContextCoder.Decode(bytes, context);
 
 ### 手がかりを指定する
 
-関係を知っている項目には、属性で書ける。書かなくてもよい。
+関係を知っている項目には、属性で書ける。知らなければ、次の「自動で見つける」を使う。
 
 ```csharp
 [ContextCodable]
@@ -93,10 +95,10 @@ ctxenc init --type Demo.Sale --assembly bin/Debug/net10.0/App.dll --out Sale.ctx
 ctxenc learn Sale.ctxplan.json --samples sales.jsonl
 ```
 
-XSD があれば、値の範囲や選択肢をそこから読み取る。
+XSD があれば、値の範囲や選択肢をそこから読み取る。C# の型は作らないので、先に用意しておく。
 
 ```powershell
-ctxenc init --xsd order.xsd --element order --out Order.ctxplan.json
+ctxenc init --xsd order.xsd --element order --type Demo.Order --assembly bin/Debug/net10.0/App.dll --out Order.ctxplan.json
 ```
 
 AI の案を試すこともできる。AI に渡すのは統計だけで、データの中身は渡さない。
@@ -224,13 +226,13 @@ List<Sale> back = ContextCoder.Decode(bytes, context);
 ### 4.3 守ること
 
 1. **文脈、差の基準、覚える値は、`Code` が返した値だけで決める。** `v` を使わない。
-2. **次のレコードへ持ち越す値は、`Keep` か `KeepMap` で宣言する。** 1 通ごとに自動で初期値へ戻る。普通のフィールドに置くと、戻し忘れで読めなくなる。
+2. **次のレコードへ持ち越す値は、`Keep` か `KeepMap` で宣言する。** 1 通ごとに自動で初期値へ戻る。普通のフィールドに置くと、戻し忘れで読めなくなる。配列や `List` を覚えたときは、中身を書き換えず、新しいものに差し替える。
 3. **書く順番を、値によって変えるときも、返した値で分岐する。**
 4. **`contexts` で決めた数より小さい番号を渡す。** 負の数も渡さない。範囲外なら例外になる。
-5. **復号のとき、`v` の参照型メンバーは `null` である。** `v.Items.Count` のように中へ入る前に、`TCoder.IsDecoding` を見る。
+5. **復号のとき、`v` の参照型メンバーは `null` である。** `v.Items.Count` のように中へ入る前に、`TCoder.IsDecoding` を見る。`T` が抽象クラスやインターフェースなら、`v` 自体が `null` になる。
 6. **負になり得る値は `CodeSigned` で書く。** `Code` でも読み戻せるが、とても大きくなる。
 7. **乱数、現在時刻、`GetHashCode()`、浮動小数の計算を文脈に使わない。** 環境で変わる値だと、別の PC や、起動し直したアプリで読めない。
-8. **中身を変えたら `Plan` の番号を増やす。** 4.6 節に書く。
+8. **中身を変えたら `Plan` の番号を増やす。** `Child` で登録した子を変えたときも、親の番号を増やす。4.6 節に書く。
 
 ### 4.4 書き間違いを見つける
 
@@ -240,13 +242,14 @@ List<Sale> back = ContextCoder.Decode(bytes, context);
 ContextCoder.Verify(sales, context, (a, b) => a.SequenceEqual(b));
 ```
 
-`Verify` は、次の 3 つを調べる。
+`Verify` は、次のことを調べる。
 
 | 調べること | 見つかる間違い |
 | --- | --- |
 | 書くときと読むときで、使った表の番号の並びが同じか | `v` の値を文脈に使った |
 | 続けて 2 回書いて、同じ結果になるか | 持ち越す値が初期値に戻っていない |
 | 読み戻した値が元と等しいか | 項目の書き忘れ、差の基準や覚える値に `v` を使った |
+| 復号のとき、`v` の中へ触っていないか | `TCoder.IsDecoding` を見ずに `v.Items.Count` などを読んだ |
 
 間違いがあると、次のように知らせる。
 
@@ -261,6 +264,9 @@ ContextCoder.Verify(sales, context, (a, b) => a.SequenceEqual(b));
 // using System.Text.Json;
 ContextCoder.Verify(sales, context, (a, b) => JsonSerializer.Serialize(a) == JsonSerializer.Serialize(b));
 ```
+
+**`Verify` で見つからないもの**もある。4.3 節の 6、7、8 と、`Reserve` の呼び忘れである。
+7 と 8 は、バイト列をファイルに保存しておき、毎回の試験で、起動し直したアプリから読んで確かめる。
 
 ### 4.5 場面別の書き方
 
@@ -293,25 +299,28 @@ var country = (Country)_country.Code(ref c, (int)v.Country, (int)kind * 4 + _pre
 int digits = Math.Min(BitOperations.Log2((uint)amount + 1), 15);   // 0〜15 の 16 通り
 ```
 
-**配列** — 件数、要素の順に書く。確保の前に、必ず `Reserve` で大きさを申告する。壊れた入力で、大きなメモリを取らされるのを防ぐためである。
+**配列** — 件数、要素の順に書く。
 
 ```csharp
 _count  = Integer();
 _sample = Integer(contexts: 4);            // 0、1、2、3 番目以降の 4 通り
 // …
 long n = (long)_count.Code(ref c, TCoder.IsDecoding ? 0 : (ulong)v.Samples.Length);
-c.Reserve(n, sizeof(int));
-int[] samples = TCoder.IsDecoding ? new int[n] : v.Samples;
+c.Reserve(n, sizeof(int));                 // 件数と 1 件の大きさを申告する。大きすぎれば例外
+var read = new List<int>();
 int prev = 0;
-for (int i = 0; i < samples.Length; i++)
+for (int i = 0; i < n; i++)
 {
-    int x = prev + (int)_sample.CodeSigned(ref c, samples[i] - prev, context: Math.Min(i, 3));
-    if (TCoder.IsDecoding) samples[i] = x;
+    int x = prev + (int)_sample.CodeSigned(ref c, TCoder.IsDecoding ? 0 : v.Samples[i] - prev, context: Math.Min(i, 3));
+    if (TCoder.IsDecoding) read.Add(x);
     prev = x;
 }
+int[] samples = TCoder.IsDecoding ? read.ToArray() : v.Samples;
 ```
 
-**入れ子の型** — 子のモデルを `Child` で登録する。初期化が子にも届く。
+復号で `new int[n]` と一度に確保しないのは、壊れた入力に備えるためである。件数が壊れて大きな数になっていると、たった 5 バイトの入力で 256 MiB を確保してしまう。読めた分だけ `List` に足せば、データが尽きた所で例外になる。
+
+**入れ子の型** — 子のモデルを `Child` で登録する。初期化が子にも届く。同じモデルを 2 つの項目で使うときも、`Child` は 1 回だけ呼び、`Code` を 2 回呼ぶ。
 
 ```csharp
 _to = Child(new AddressContext());
@@ -344,6 +353,17 @@ _path = Text(repeats: true);
 return TCoder.IsDecoding ? new Address(city, zip) : v;
 ```
 
+**そのほかの型**
+
+| 型 | 書き方 |
+| --- | --- |
+| 一覧のメンバー | `Child(new ListContext<Address, AddressContext>())` を登録し、`_list.Code(ref c, v.List)` と書く |
+| `DateTime` | `Kind` を `Symbols(3)` で、`Ticks` を直前との差で書く |
+| `double` | `BitConverter.DoubleToInt64Bits` で整数に直し、`CodeSigned` で書く。直前と同じ値が多ければ、同じかどうかを先に `Flag` で書く |
+| `decimal` | `decimal.GetBits` の 4 つの整数を、1 つずつ `CodeSigned` で書く |
+| `Guid` | 予想できないので、4 つの `uint` に分けて `c.Raw(値, 32)` で書く |
+| 辞書 | 配列と同じ。件数、`Reserve`、鍵と値の組の順に書く |
+
 ### 4.6 書き方を変えるとき
 
 項目、順番、文脈、事前学習のどれを変えても、古いデータはそのままでは読めない。
@@ -352,24 +372,36 @@ return TCoder.IsDecoding ? new Address(city, zip) : v;
 ```csharp
 public sealed class SaleContext2 : ContextModel<Sale>
 {
-    public override byte Plan => 2;                          // 書かなければ 1
+    public override byte Plan => 2;                          // 1〜252。書かなければ 1
     public override ContextModel<Sale>? ForPlan(byte plan)   // 古いデータを読むモデル
         => plan == 1 ? new SaleContext() : null;
     // …
 }
 ```
 
+番号 3 を作るときは、1 と 2 の両方を返す。
+
+```csharp
+public override ContextModel<Sale>? ForPlan(byte plan)
+    => plan switch { 1 => new SaleContext(), 2 => new SaleContext2(), _ => null };
+```
+
 MemoryPack、ApexPack、Stream では、データに書かれた番号を見て、古いモデルが自動で選ばれる。
 `ContextCoder.Encode` の出力には番号が入らない。保存するなら、番号を自分で付ける。
 
+- **増やし忘れに注意する。** MemoryPack と ApexPack の中では見つからず、例外なしに違う値が出ることがある。古いバイト列を保存しておき、毎回の試験で読んで確かめる。
+- **書かれるのは、いちばん外側のモデルの番号だけである。** `Child` で登録した子の `Plan` と `ForPlan` は使われない。子を変えたら親の番号を増やし、親の `ForPlan` で、古い子を持つ古い親を返す。
+- **一覧(`ListContext`)は、要素のモデルの番号を引き継ぐ。** 要素のモデルだけ直せばよい。事前学習を使う場合は 7 章の書き方にする。
+- **別のアプリとやり取りするなら、読む側を先に配る。** 番号 1 で書き続けながら `ForPlan(2)` も返す版を、全員に配る。届いてから、番号 2 で書き始める。
+
 ### 4.7 表の選び方
 
-| 宣言 | 使う値 | 文脈 1 つあたりの表の大きさ |
+| 型と宣言 | 使う値 | 文脈 1 つあたりの表の大きさ |
 | --- | --- | --- |
-| `Flag(contexts)` | `bool`、有無 | 4 バイト |
-| `Symbols(種類数, contexts)` | 種類が 256 以下の値、`enum`、`byte` | 16 種類以下は 32 バイト、それより多いと 544 バイト |
-| `Integer(contexts)` | 整数、差、件数 | 160 バイト(ほかに項目ごとに約 2 KiB) |
-| `Text(contexts, repeats)` | 文字列。日本語も使える | 192 バイト(ほかに項目ごとに約 140 KiB。`repeats: true` なら、さらに約 260 KiB から) |
+| `FlagModel` = `Flag(contexts)` | `bool`、有無 | 4 バイト |
+| `SymbolModel` = `Symbols(種類数, contexts)` | 種類が 256 以下の値、`enum`、`byte` | 16 種類以下は 32 バイト、それより多いと 544 バイト |
+| `IntModel` = `Integer(contexts)` | 整数、差、件数 | 160 バイト(ほかに項目ごとに約 2 KiB) |
+| `TextModel` = `Text(contexts, repeats)` | 文字列。日本語も使える | 192 バイト(ほかに項目ごとに約 140 KiB。`repeats: true` なら、さらに約 260 KiB から) |
 
 - 実際に使うメモリは、この表の約 2 倍になる。出発点の写しも持つためである。売上の例では、`context` 1 個で約 300 KiB だった。
 - `context` はスレッドごとに 1 個要る。MemoryPack と ApexPack の中では、スレッドごとに自動で作られる。
@@ -460,7 +492,7 @@ await pipeWriter.FlushAsync();
 ```
 
 `context` は使い回す。作り直すと、そのたびに表の確保が起きる。
-同じ `context` を複数のスレッドで同時に使ってはいけない。
+同じ `context` を複数のスレッドで同時に使ってはいけない。Stream に渡したモデルは、書き終わるか読み終わるまで、同じスレッドでもほかに使わない。
 
 ### 6.2 MemoryPack
 
@@ -510,7 +542,7 @@ Report back = Serializer.Deserialize<Report>(bytes);
 
 ### 6.4 付ける場所のこつ
 
-- **一覧(`List<T>`)に付ける。** 要素の型に付けると、1 件ごとに学習がやり直しになり、ほとんど縮まない。
+- **一覧(`List<T>`)に付ける。** 要素の型に付けると、1 件ごとに学習がやり直しになる。売上 1,000 件で試すと、一覧に付ければ約 500 バイト、要素に付けると約 15,000 バイトだった。
 - **すでに使っているメンバーには付けない。** バイト列が変わり、古いデータが読めなくなる。新しいメンバーを足して移す。
 - 数バイトしかないメンバーには付けない。番号と終わりで 2〜6 バイトかかる。
 - MemoryPack では、参照を含まない `struct` のメンバーに付けても**無視される**(警告も出ない)。クラスのメンバーに付ける。
@@ -543,7 +575,9 @@ while (reader.ReadBlock(all)) { }
 | 16 件ずつ | 1,320 バイト |
 | 1 件ずつ | 13,142 バイト |
 
-- 塊は、書いた順にすべて読む。途中の塊から読めるようにするには、書込み器に `independentBlocks: true` を渡す。その分、縮みにくくなる。塊の位置は、自分で覚えておく。
+- 塊は、書いた順にすべて読む。途中の塊から読めるようにするには、書込み器に `independentBlocks: true` を渡す。その分、縮みにくくなり、塊の抜けや入れ替わりも見つからなくなる。
+  - 塊の位置は、自分で覚えておく。`WriteBlock` を呼ぶ前の `stream.Position` である。
+  - 読むときは、Stream の先頭で読込み器を作ってから、`stream.Position` を覚えた位置へ移し、`ReadBlock` を呼ぶ。
 - 書込みや読込みで例外が出たら、その書込み器や読込み器は使えない。最初からやり直す。
 - 破損と途中切れは、検査値と終わりの印で見つかり、例外になる。
 
@@ -572,7 +606,7 @@ context.LoadPrior(learned);
 | 学習なし | 30.1 バイト |
 | 事前学習あり | 6.7 バイト |
 
-**書く側と読む側で、同じ学習結果を使うこと。** 違うと読めない。学習し直したら、`Plan` の番号も増やす。
+**書く側と読む側で、同じ学習結果を使うこと。** 違うと読めないか、違う値になる。
 **学習結果には、見本の文字列がそのまま入る。** 秘密の文字列を見本に入れない。
 
 ### MemoryPack や ApexPack の中で使う
@@ -584,6 +618,10 @@ public sealed class SalesContext : ListContext<Sale, SaleContext>
 {
     private static readonly byte[] s_learned = File.ReadAllBytes("Sale.ctxprior");   // Train の戻り値を保存したもの
     protected override ReadOnlySpan<byte> Prior => s_learned;
+
+    public override byte Plan => 2;                                    // 学習なしの 1 と区別する
+    public override ContextModel<List<Sale>>? ForPlan(byte plan)       // 学習なしで書いた古いデータを読む
+        => plan == 1 ? new ListContext<Sale, SaleContext>() : null;
 }
 ```
 
@@ -592,6 +630,34 @@ public sealed class SalesContext : ListContext<Sale, SaleContext>
 [Formatter(typeof(ApexContextFormatter<List<Sale>, SalesContext>))]    // ApexPack
 public List<Sale>? Sales { get; set; }
 ```
+
+**`Plan` と `ForPlan` を忘れない。** 事前学習を後から足したときも、学習し直したときも、番号を増やし、前の形を `ForPlan` で返す。忘れると、保存済みのデータが**例外なしに違う値で読まれる**ことがある。
+
+学習し直したときは、次のようにクラスを足す。古いクラスと、古い学習結果のファイルは消さない。
+
+```csharp
+public sealed class SalesContext3 : ListContext<Sale, SaleContext>
+{
+    private static readonly byte[] s_learned = File.ReadAllBytes("Sale.v3.ctxprior");
+    protected override ReadOnlySpan<byte> Prior => s_learned;
+
+    public override byte Plan => 3;
+    public override ContextModel<List<Sale>>? ForPlan(byte plan)
+        => plan switch { 1 => new ListContext<Sale, SaleContext>(), 2 => new SalesContext(), _ => null };
+}
+```
+
+### Stream で使う
+
+Stream に渡すのは、一覧ではなく要素のモデルである。一覧で包んで学習結果を読み込ませてから、中身のほうを渡す。
+
+```csharp
+var item = new SaleContext();
+new ListContext<Sale>(item).LoadPrior(learned);              // item にも学習結果が入る
+var writer = new ContextStreamWriter<Sale>(stream, item);
+```
+
+読む側も、同じ手順で作ったモデルを `ContextStreamReader<Sale>` に渡す。
 
 ## 8. 使わないほうがよい場面
 
@@ -611,11 +677,16 @@ public List<Sale>? Sales { get; set; }
 | --- | --- |
 | 「種類の番号 … が範囲外です」が**書くとき**に出る | `Symbols` の種類数が足りない。または定義にない `enum` の値を書いた |
 | 「文脈番号 … が範囲外です」 | `contexts` の数が足りない。「直前なし」の番号を数えていない |
-| 読むときに「範囲外です」「途中で切れています」が出る | `v` の値を文脈に使っている。受信の途中で読んだ。書く側と読む側でモデルや学習結果が違う。`Finish` を呼んでいない(5 章) |
-| 例外は出ないが、値が違う | 差の基準や覚える値に `v` を使っている。項目を書き忘れている。データが壊れている |
+| 読むときに「範囲外です」「途中で切れています」「UTF-8 として正しくありません」などが出る(文は壊れ方で変わる)。後ろのメンバーで MemoryPack や ApexPack の例外が出る | `v` の値を文脈に使っている。`Keep` で宣言していない。受信の途中で読んだ。書く側と読む側でモデルや学習結果が違う。`Finish` を呼んでいない(5 章) |
+| 例外は出ないが、値が違う | 上と同じ原因がすべて当てはまる。ほかに、差の基準や覚える値に `v` を使っている。項目を書き忘れている。中身や学習結果を変えたのに `Plan` を増やしていない。データが壊れている |
+| 復号のときに `NullReferenceException` や `ArgumentNullException` が出る | `TCoder.IsDecoding` を見ずに、`v` のメンバーの中へ触っている(4.3 節の 5) |
 | 1 回目は読めて、2 回目から読めない。片方だけ起動し直すと読めない | 持ち越す値を `Keep` で宣言していない |
 | 別の PC や、起動し直したアプリで読めないことがある | 文脈に `GetHashCode()` や浮動小数の計算を使っている |
 | 「終わりの印の前で、データが切れています」 | `Complete` の呼び忘れ、または書込みの途中で止まったファイル |
-| 「計画の中身が違います」 | 中身を変えたのに `Plan` を増やしていない。または学習結果が違う |
-| 「復号後の大きさが上限を超えます」 | 1 通が大きすぎる。塊に分けるか、モデルの `Limits` を上書きして上限を上げる |
-| ほとんど縮まない | 要素ごとに属性を付けている。`contexts` が多すぎる。塊が小さすぎる |
+| 「計画番号 … は使えません」 | `Plan` が 1〜252 でない |
+| 「計画 … のデータを読むモデルがありません」 | `ForPlan` で古いモデルを返していない。または、相手が新しい版で書いた |
+| 「計画の中身が違います」(Stream だけ) | 表の宣言を変えたのに `Plan` を増やしていない。または学習結果が違う。`Code` の中だけの変更は、Stream でも見つからない |
+| 「事前学習のデータが、このモデルの形と合いません」 | 学習結果のファイルが壊れている。または、学習した後に表の宣言を変えた |
+| 「モデルがほかで使われました」 | Stream に渡したモデルを、途中でほかにも使っている。専用のモデルを作る |
+| 「復号後の大きさが上限を超えます」 | 1 通が大きすぎる。書くときには調べない。塊に分けるか、モデルで `Limits` を上書きする。例: `public override ContextLimits Limits => new(1L << 30, 0);`(0 は既定値)。すでに書いたデータも読める |
+| あまり縮まない | 要素ごとに属性を付けている。`contexts` が多すぎる。塊が小さすぎる |
