@@ -56,11 +56,16 @@ public class SpecTests
         Assert.Equal(ops, ContextCoder.Decode(bytes, model));
     }
 
-    /// <summary>prototype/check10b_impl/ced.py で作った見本(Vectors/make_vectors.py)。壊した入力の読み方も比べる。</summary>
-    [Fact]
-    public void Pythonの実装と同じになる()
+    /// <summary>
+    /// prototype/check10b_impl/ced.py で作った見本。壊した入力の読み方も比べる。
+    /// 1 つ目は make_vectors.py(整数、種類、文字列、番号)、2 つ目は make_vectors2.py(Follow、Counts、Within、SortedText、Reference)。
+    /// </summary>
+    [Theory]
+    [InlineData("vectors.json")]
+    [InlineData("vectors2.json")]
+    public void Pythonの実装と同じになる(string fileName)
     {
-        using var file = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Vectors", "vectors.json")));
+        using var file = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Vectors", fileName)));
         int damaged = 0;
         foreach (var item in file.RootElement.GetProperty("cases").EnumerateArray())
         {
@@ -97,6 +102,10 @@ public class SpecTests
     {
         'y' => new('y', e[2].GetInt32(), e[1].GetInt32()),
         't' => new('t', e[1].GetInt32(), Repeats: e[2].GetBoolean()),
+        'c' or 'k' => new(e[0].GetString()![0], 1),
+        'o' => new('o', 1, Repeats: e[1].GetBoolean()),
+        'n' when e.GetArrayLength() == 2 => new('n', 1, Style: NumberStyle.Follow, LearnedBits: e[1].GetInt32()),
+        'p' => new('p', e[3].GetInt32(), e[1].GetInt32(), Style: Enum.Parse<NumberStyle>(e[2].GetString()!), LearnedBits: e[4].GetInt32()),
         'n' => new('n', e[2].GetInt32(), Style: Enum.Parse<NumberStyle>(e[1].GetString()!), LearnedBits: e[3].GetInt32()),
         var kind => new(kind, e[1].GetInt32()),
     };
@@ -105,6 +114,7 @@ public class SpecTests
     {
         char kind = e[0].GetString()![0];
         string? text = e[3].GetString();
+        if (e.GetArrayLength() == 7) return new(kind, e[1].GetInt32(), e[2].GetInt32(), ulong.Parse(text!), e[4].GetInt32(), e[5].GetString(), ulong.Parse(e[6].GetString()!));
         if (kind == 't')
         {
             byte[]? b = text is null ? null : Convert.FromHexString(text);

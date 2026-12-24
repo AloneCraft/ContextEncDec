@@ -138,9 +138,11 @@ internal sealed class SimpleCoder
     }
     private readonly Dictionary<int, Words> _words2 = [];
 
+    private Words WordsOf(int name) => _words2.TryGetValue(name, out var w) ? w : _words2[name] = new Words();
+
     private void Text(int name, string? v, int context, bool repeats)
     {
-        if (!_words2.TryGetValue(name, out var w)) w = _words2[name] = new Words();
+        var w = WordsOf(name);
         var kind = (name, "種別", context);
         if (v is null) { Symbol(3, 4, kind); return; }
         if (w.At.TryGetValue(v, out int at))
@@ -154,9 +156,19 @@ internal sealed class SimpleCoder
         catch (EncoderFallbackException) { bytes = [.. v.SelectMany(ch => new[] { (byte)(ch & 255), (byte)(ch >> 8) })]; Symbol(2, 4, kind); }
         Integer((name, "バイト数"), (ulong)bytes.Length, 0);
 
+        Bytes(name, w, [], bytes, repeats);
+        if (w.Known.Count >= 65536 || w.Chars > 4194304) { w.Known.Clear(); w.At.Clear(); w.Chars = 0; }
+        w.At[v] = w.Known.Count;
+        w.Known.Add(v);
+        w.Chars += v.Length;
+    }
+
+    private void Bytes(int name, Words w, byte[] head, byte[] bytes, bool repeats)
+    {
         if (repeats && w.Past.Count >= 1048576) { w.Past = []; w.Where = []; }
         uint h = 0;
-        int before = 0, run = 0;
+        foreach (byte b in head.TakeLast(4)) h = h << 8 | b;
+        int before = head.LastOrDefault(), run = 0;
         int? guess = null;
         foreach (byte b in bytes)
         {
@@ -178,16 +190,89 @@ internal sealed class SimpleCoder
             if (!hit) { Symbol(b >> 4, 16, (name, "上", before)); Symbol(b & 15, 16, (name, "下", before, b >> 4)); }
             before = b;
         }
-        if (w.Known.Count >= 65536 || w.Chars > 4194304) { w.Known.Clear(); w.At.Clear(); w.Chars = 0; }
-        w.At[v] = w.Known.Count;
-        w.Known.Add(v);
-        w.Chars += v.Length;
+    }
+
+    private readonly Dictionary<int, byte[]> _sorted = [];
+
+    private void SortedText(int name, string v, bool repeats)
+    {
+        byte[] now = Encoding.UTF8.GetBytes(v), previous = _sorted.GetValueOrDefault(name, []);
+        int same = now.Zip(previous).TakeWhile(p => p.First == p.Second).Count();
+        Integer((name, "共通"), (ulong)same, 0);
+        Integer((name, "残り"), (ulong)(now.Length - same), 0);
+        Bytes(name, WordsOf(name), now[..same], now[same..], repeats);
+        _sorted[name] = now;
+    }
+
+    // ---- 残り回数、広い範囲、番号表 ----
+    private readonly Dictionary<int, int[]> _left = [];
+
+    private void Begin(int name, int[] counts)
+    {
+        bool ones = counts.All(n => n == 1);
+        Bit(ones, (name, "全部1"));
+        if (!ones) foreach (int n in counts) Integer((name, "回数"), (ulong)n - 1, 0);
+        _left[name] = [.. counts];
+    }
+
+    private void Counted(int name, int v)
+    {
+        int[] left = _left[name];
+        ulong r = Range / (ulong)left.Sum();
+        Narrow(r * (ulong)left[..v].Sum(), r * (ulong)left[v]);
+        left[v]--;
+    }
+
+    private void Within(ulong v, ulong max)
+    {
+        if (max == 0) return;
+        int s = Math.Max(0, max.ToString("b").Length - 30);
+        ulong part = 1UL << s, t = max / part;
+        Uniform((uint)(v / part), (uint)t + 1);
+        if (s == 0) return;
+        if (v / part == t) { Within(v % part, max % part); return; }
+        string rest = (v % part).ToString("b").PadLeft(s, '0');
+        for (; rest.Length > 0; rest = rest[Math.Min(16, rest.Length)..])
+        {
+            string piece = rest[..Math.Min(16, rest.Length)];
+            Raw(Convert.ToUInt32(piece, 2), piece.Length);
+        }
+    }
+
+    private readonly Dictionary<int, List<string>> _keys = [];
+    private readonly HashSet<int> _begun = [];
+
+    private void Refer(ModelSpec s, Op op)
+    {
+        var keys = _keys.GetValueOrDefault(s.Symbols, []);
+        if (_begun.Add(op.Model)) Integer((op.Model, "件数"), (ulong)keys.Count, 0);
+        if (op.Extra == 1) { Bit(op.Text is not null, (op.Model, "有無", op.Context)); if (op.Text is null) return; }
+        int at = keys.IndexOf(op.Text!);
+        if (op.Extra == 2) Number(op.Model, s, at - (int)(op.Max >> 32), (int)op.Max, op.Context); else Number(op.Model, s, at, keys.Count, op.Context);
+    }
+
+    private sealed class Chain { public int A, B, Hits; public Dictionary<uint, int> Two = []; public Dictionary<int, int> One = []; }
+    private readonly Dictionary<int, Chain> _chains = [];
+
+    private void Follow(int name, ModelSpec s, int v, int n)
+    {
+        if (n == 1) return;
+        if (!_chains.TryGetValue(name, out var k)) k = _chains[name] = new Chain { A = n, B = n };
+        uint h = (uint)(((ulong)k.A * 2654435761 + (ulong)k.B * 2654445111) % (1UL << 32) / 65536);
+        int step = k.Two.TryGetValue(h, out int guess) ? 2 : k.One.TryGetValue(k.A, out guess) ? 1 : 0;
+        if (step == 0) guess = k.A + 1 >= n ? 0 : k.A + 1;
+        Bit(guess == v, (name, "当たり", step * 16 + Math.Min(k.Hits, 15)));
+        k.Hits = guess == v ? k.Hits + 1 : 0;
+        if (guess != v) Frequent(name, s, v, n, 0);
+        k.Two[h] = k.One[k.A] = v;
+        (k.A, k.B) = (v, k.A);
     }
 
     private readonly Dictionary<int, (int Previous, int Move)> _numbers = [];
 
     private void Number(int name, ModelSpec s, int v, int n, int context)
     {
+        if (s.Style == NumberStyle.Follow) { Follow(name, s, v, n); return; }
         var (previous, move) = _numbers.GetValueOrDefault(name, (-1, 2));
         if (n == 1) { _numbers[name] = (0, move); return; }
         if (s.Style == NumberStyle.Even) Uniform((uint)v, (uint)n);
@@ -224,10 +309,30 @@ internal sealed class SimpleCoder
     public static byte[] Encode(ModelSpec[] specs, Op[] ops)
     {
         var c = new SimpleCoder();
+        c.Write(specs, ops);
+        return c.Finish();
+    }
+
+    /// <summary>学習を続けたまま、次の塊を始める。</summary>
+    public void NextBlock()
+    {
+        _words.Clear();
+        (Low, Range) = (0, ulong.MaxValue);
+    }
+
+    public void Write(ModelSpec[] specs, Op[] ops)
+    {
+        var c = this;
         foreach (var op in ops)
         {
             switch (op.Kind)
             {
+                case 'w': c.Within(op.Value, op.Max); break;
+                case 'b': c.Begin(op.Model, [.. op.Text!.Split(',').Select(int.Parse)]); break;
+                case 'c': c.Counted(op.Model, (int)op.Value); break;
+                case 'o': c.SortedText(op.Model, op.Text!, specs[op.Model].Repeats); break;
+                case 'k': if (!c._keys.TryAdd(op.Model, [op.Text!])) c._keys[op.Model].Add(op.Text!); break;
+                case 'p': c.Refer(specs[op.Model], op); break;
                 case 'r': c.Raw((uint)op.Value, op.Extra); break;
                 case 'u': c.Uniform((uint)op.Value, (uint)op.Extra); break;
                 case 'y' when specs[op.Model].Symbols <= 16: c.Symbol((int)op.Value, specs[op.Model].Symbols, (op.Model, op.Context)); break;
@@ -242,6 +347,5 @@ internal sealed class SimpleCoder
                 default: c.Number(op.Model, specs[op.Model], (int)op.Value, op.Extra, op.Context); break;
             }
         }
-        return c.Finish();
     }
 }

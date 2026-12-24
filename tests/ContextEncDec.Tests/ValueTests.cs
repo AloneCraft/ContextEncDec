@@ -82,7 +82,7 @@ public class ValueTests
             Refuses<ArgumentOutOfRangeException>(new('f', 2), new('f', 0, context, 0, 0));
             Refuses<ArgumentOutOfRangeException>(new('i', 2), new('i', 0, context, 0, 0));
             Refuses<ArgumentOutOfRangeException>(new('t', 2), new('t', 0, context, 0, 0, "a"));
-            foreach (var style in Enum.GetValues<NumberStyle>()) Refuses<ArgumentOutOfRangeException>(new('n', 2, Style: style), new('n', 0, context, 0, 1));
+            foreach (var style in Enum.GetValues<NumberStyle>()) Refuses<ArgumentOutOfRangeException>(new('n', style == NumberStyle.Follow ? 1 : 2, Style: style), new('n', 0, context, 0, 1));
         }
         var error = Assert.Throws<ArgumentOutOfRangeException>(() => ContextCoder.Encode([new Sale { Country = (Country)3 }], new ListContext<Sale, SaleContext>()));
         Assert.Contains("種類の番号 3 が範囲外です", error.Message);

@@ -14,6 +14,8 @@ public sealed class Kept<T> : IResettable
 
     internal Kept(T initial) => Value = _initial = initial;
 
+    long IResettable.WorkBytes => 0;
+
     void IResettable.Reset() => Value = _initial;
 }
 
@@ -37,6 +39,8 @@ public sealed class KeptMap<TKey, TValue> : IResettable where TKey : notnull
         _map.Clear();
         _map.Add(key, value);
     }
+
+    long IResettable.WorkBytes => (long)_map.Capacity * (Unsafe.SizeOf<TKey>() + Unsafe.SizeOf<TValue>() + 16);
 
     void IResettable.Reset() => _map.Clear();
 }

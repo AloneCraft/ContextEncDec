@@ -23,9 +23,18 @@ public static class Golden
         File.WriteAllBytes(Path.Combine(folder, "words-repeats.bin"), ContextCoder.Encode(words, new ListContext<string?>(new WordContext(true))));
         foreach (var style in Enum.GetValues<NumberStyle>())
         {
-            var numbers = Samples.Numbers(style, 70_000, 300);
+            var numbers = Samples.Numbers(style, Samples.LargeCount(style), 300);
             Save(folder, $"number-{style}", new NumberFile(style, numbers.Count, numbers.Values), numbers, new NumbersContext(style));
         }
+        string[] column = ColumnContext.Sample(300);
+        Save(folder, "column", column, column, new ColumnContext(false));
+        File.WriteAllBytes(Path.Combine(folder, "column-repeats.bin"), ContextCoder.Encode(column, new ColumnContext(true)));
+        Save(folder, "within", WithinContext.Sample(), WithinContext.Sample(), new WithinContext());
+        var shop = Shop.Make(30, 80);
+        File.WriteAllText(Path.Combine(folder, "shop.json"), JsonSerializer.Serialize(shop));
+        using (var stream = File.Create(Path.Combine(folder, "shop.bin"))) shop.Write(stream, 25);
+        foreach (bool independent in new[] { false, true })
+            File.WriteAllBytes(Path.Combine(folder, independent ? "sales-independent.bin" : "sales-stream.bin"), Results.SalesStream(Samples.Sales(200), 50, independent));
         File.WriteAllLines(Path.Combine(folder, "results.txt"), Results.Lines());
     }
 

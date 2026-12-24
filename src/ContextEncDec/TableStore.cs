@@ -16,6 +16,9 @@ internal struct TableStore<T>() where T : unmanaged
     /// <summary>宣言した表の数。</summary>
     public int Count { get; private set; }
 
+    /// <summary>1 通の始まりに使う表(出発点)。</summary>
+    public readonly ReadOnlySpan<T> Start => _start.AsSpan(0, Count);
+
     /// <summary>同じ初期値の表を続けて宣言し、先頭の番号を返す。</summary>
     public int Declare(int count, T initial)
     {

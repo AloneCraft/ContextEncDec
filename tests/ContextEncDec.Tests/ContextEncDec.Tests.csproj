@@ -19,7 +19,7 @@
     <ProjectReference Include="../ContextEncDec.Probe/ContextEncDec.Probe.csproj" />
     <Using Include="Xunit" />
     <None Include="Golden/*" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="Vectors/vectors.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Vectors/*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

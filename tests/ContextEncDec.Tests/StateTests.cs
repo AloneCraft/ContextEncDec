@@ -83,7 +83,7 @@ public class StateTests
     {
         // 段階的なコンパイルや GC の後には、実行環境が呼出し先の控えを作り直し、数キロバイトを確保することがある。
         // どちらも起きないようにした別のプロセスで、1 回ごとに、ちょうど 0 バイトであることを確かめる。
-        Assert.Equal(["writes 392"], await ProbeProcess.Run("DOTNET_TieredCompilation", "allocations"));
+        Assert.Equal(["writes 735"], await ProbeProcess.Run("DOTNET_TieredCompilation", "allocations"));
     }
 
     [Fact]
@@ -203,7 +203,7 @@ public class StateTests
         }
         Assert.Throws<ArgumentOutOfRangeException>(() => Declares.With(m => m.DoNumber(NumberStyle.Frequent, 1, 0)));
         Assert.Throws<ArgumentOutOfRangeException>(() => Declares.With(m => m.DoNumber(NumberStyle.Frequent, 1, 17)));
-        Assert.Throws<ArgumentOutOfRangeException>(() => Declares.With(m => m.DoNumber((NumberStyle)4, 1, 12)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Declares.With(m => m.DoNumber((NumberStyle)5, 1, 12)));
         Assert.Throws<ArgumentException>(() => Declares.With(m => m.DoChild(m)));
         Assert.Throws<ArgumentNullException>(() => Declares.With(m => m.DoChild(null!)));
         Assert.Throws<ArgumentException>(() => Declares.With(m => { var child = new SaleContext(); m.DoChild(child); m.DoChild(child); }));

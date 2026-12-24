@@ -33,7 +33,10 @@ public class SafetyTests
         Cut(Samples.Everything(20), new ListContext<Everything, EverythingContext>());
         Cut(Samples.Words(150), new ListContext<string?>(new WordContext(true)));
         Cut(Node.Chain(65), new NodeContext());
-        foreach (var style in Enum.GetValues<NumberStyle>()) Cut(Samples.Numbers(style, 70_000, 300), new NumbersContext(style));
+        foreach (var style in Enum.GetValues<NumberStyle>()) Cut(Samples.Numbers(style, Samples.LargeCount(style), 300), new NumbersContext(style));
+        foreach (bool repeats in new[] { false, true }) Cut(ColumnContext.Sample(300), new ColumnContext(repeats));
+        Cut(WithinContext.Sample(), new WithinContext());
+        Cut(Shop.Make(40, 1).Customers, new ListContext<Customer>(new CustomerContext()));
     }
 
     [Fact]
@@ -86,6 +89,19 @@ public class SafetyTests
         Break(Samples.Words(30, seed), new ListContext<string?>(new WordContext(true)), 1000);
         Break(Node.Chain(20), new NodeContext(), 500);
         foreach (var style in Enum.GetValues<NumberStyle>()) Break(Samples.Numbers(style, 1000, 50, seed), new NumbersContext(style), 500);
+        foreach (bool repeats in new[] { false, true }) Break(ColumnContext.Sample(40, seed), new ColumnContext(repeats), 1000);
+        Break(WithinContext.Sample(seed), new WithinContext(), 300);
+        // 親は正しく読めていて、子だけが壊れている場合。
+        var shop = Shop.Make(20, 40, seed);
+        var customers = new CustomerContext();
+        Break(shop.Customers, new ListContext<Customer>(customers), 1000);
+        ContextCoder.Encode(shop.Customers, new ListContext<Customer>(customers));
+        var places = new ShipToContext(customers.Ids);
+        ContextCoder.Encode(shop.Places, new ListContext<ShipTo>(places));
+        var orders = new OrderKeyContext();
+        ContextCoder.Encode([.. shop.Orders.Select(o => o.Id)], new ListContext<int>(orders));
+        Break(shop.Orders, new ListContext<ShopOrder>(new ShopOrderContext(customers.Ids, places.Ids, orders.Ids)), 1000);
+        Break(shop.Lines, new ListContext<OrderLine>(new OrderLineContext(orders.Ids)), 1000);
         Assert.InRange(refused, total / 3, total);
     }
 

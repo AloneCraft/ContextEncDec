@@ -6,7 +6,7 @@ namespace ContextEncDec;
 public sealed class CountTable
 {
     private int[] _counts = [];
-    private int[] _tree = [];        // 二分木の累計。1 番から使う
+    private int[] _tree = [0];       // 二分木の累計。1 番から使う
     private int _kinds, _top;
 
     internal CountTable() { }
@@ -14,8 +14,8 @@ public sealed class CountTable
     /// <summary>回数の合計。</summary>
     public long Total { get; private set; }
 
-    /// <summary>種類の数。</summary>
-    internal int Kinds => _kinds;
+    /// <summary>広がった領域の大きさ。</summary>
+    internal long WorkBytes => _counts.Length * 4L + _tree.Length * 4L;
 
     /// <summary>回数を入れ直す。合計が 2^31−1 を超えたら例外にする。</summary>
     internal void Set(ReadOnlySpan<int> counts)

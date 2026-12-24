@@ -44,6 +44,16 @@ internal static class Throw
     }
 
     [DoesNotReturn]
+    public static void BadKey(bool decoding) => throw (decoding
+        ? new InvalidDataException("キーが null です。")
+        : new ArgumentNullException("key", "番号表のキーは null にできません。"));
+
+    /// <summary>使う順番の間違い。読むときは、壊れた入力でも起こり得る。</summary>
+    [DoesNotReturn]
+    public static void BadUse(bool decoding, string message) =>
+        throw (decoding ? new InvalidDataException(message) : new InvalidOperationException(message));
+
+    [DoesNotReturn]
     public static void BadCall(bool decoding, string message) =>
         throw (decoding ? new InvalidDataException(message) : new ArgumentOutOfRangeException(null, message));
 }

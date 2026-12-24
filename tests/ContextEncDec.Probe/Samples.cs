@@ -92,6 +92,9 @@ public static class Samples
         return list;
     }
 
+    /// <summary>見本に使う件数。Follow は 65,536 までしか書けない。</summary>
+    public static int LargeCount(NumberStyle style) => style == NumberStyle.Follow ? 65_536 : 70_000;
+
     public static (int Count, int[] Values) Numbers(NumberStyle style, int count, int length, ulong seed = 4)
     {
         var dice = new Dice(seed);
@@ -104,6 +107,8 @@ public static class Samples
         }
         if (length > 2) { values[1] = count - 1; values[2] = 0; }
         if (style == NumberStyle.Ascending) Array.Sort(values);
+        // 半分は、前に出た並びの繰返しにする。
+        if (style == NumberStyle.Follow) for (int i = length / 2; i < length; i++) if (i % 29 != 0) values[i] = values[i % (length / 4 + 1)];
         return (count, values);
     }
 }

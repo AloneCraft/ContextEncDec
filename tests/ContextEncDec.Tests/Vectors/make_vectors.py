@@ -142,23 +142,27 @@ def make(length):
 def digest(values): return hashlib.sha256('\n'.join('-' if v is None else v for v in values).encode()).hexdigest()[:16]
 
 
-cases = []; bad = good = 0
-for i in range(60):
-    specs, ops = make(R.choice([0, 1, 2, 5, 20, 60, 200]))
-    enc = Enc(); values = run(enc, specs, ops); data = enc.finish()
-    dec = Dec(data + b'\xa5' * 3); assert run(dec, specs, ops) == values and dec.finish() == len(data)
-    damaged = []
-    for _ in range(25):
-        x = bytearray(data)
-        k = R.randrange(4)
-        if k == 0: x = x[:R.randrange(len(x))]
-        elif k == 1: x = bytearray(R.randbytes(R.randrange(1, 40)))
-        else:
-            for _ in range(R.randrange(1, 4)): x[R.randrange(len(x))] ^= 1 << R.randrange(8)
-        x = bytes(x)
-        try: d = Dec(x); got = digest(run(d, specs, ops)); used = d.finish(); good += 1
-        except Bad: got = None; used = 0; bad += 1
-        damaged.append([x.hex(), got, used])
-    cases.append(dict(models=specs, ops=ops, hex=data.hex(), damaged=damaged))
-print('{"cases":[\n' + ',\n'.join(json.dumps(c, separators=(',', ':')) for c in cases) + '\n]}')
-print(f'{len(cases)} 件、壊した入力 {bad + good} 件(例外 {bad}、別の値として読める {good})', file=sys.stderr)
+def main():
+    cases = []; bad = good = 0
+    for i in range(60):
+        specs, ops = make(R.choice([0, 1, 2, 5, 20, 60, 200]))
+        enc = Enc(); values = run(enc, specs, ops); data = enc.finish()
+        dec = Dec(data + b'\xa5' * 3); assert run(dec, specs, ops) == values and dec.finish() == len(data)
+        damaged = []
+        for _ in range(25):
+            x = bytearray(data)
+            k = R.randrange(4)
+            if k == 0: x = x[:R.randrange(len(x))]
+            elif k == 1: x = bytearray(R.randbytes(R.randrange(1, 40)))
+            else:
+                for _ in range(R.randrange(1, 4)): x[R.randrange(len(x))] ^= 1 << R.randrange(8)
+            x = bytes(x)
+            try: d = Dec(x); got = digest(run(d, specs, ops)); used = d.finish(); good += 1
+            except Bad: got = None; used = 0; bad += 1
+            damaged.append([x.hex(), got, used])
+        cases.append(dict(models=specs, ops=ops, hex=data.hex(), damaged=damaged))
+    print('{"cases":[\n' + ',\n'.join(json.dumps(c, separators=(',', ':')) for c in cases) + '\n]}')
+    print(f'{len(cases)} 件、壊した入力 {bad + good} 件(例外 {bad}、別の値として読める {good})', file=sys.stderr)
+
+
+if __name__ == '__main__': main()

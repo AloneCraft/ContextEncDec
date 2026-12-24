@@ -1,4 +1,8 @@
+using System.Buffers.Binary;
+using System.Numerics;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 
 namespace ContextEncDec;
 
@@ -6,6 +10,9 @@ namespace ContextEncDec;
 internal interface IResettable
 {
     void Reset();
+
+    /// <summary>作業用に広がった領域の大きさ(バイト)。使い回しをやめるかどうかの目安にする。</summary>
+    long WorkBytes { get; }
 }
 
 /// <summary>
@@ -15,11 +22,15 @@ internal interface IResettable
 /// <remarks>表と、持ち越す値と、子のモデルは、コンストラクターの中で宣言する。</remarks>
 public abstract class ContextModel
 {
+    internal const int MaxPlan = 252;
+
     private TableStore<Cdf16> _symbols = new();
     private TableStore<BitModel> _bits = new();
     private readonly List<IResettable> _kept = [];
+    private readonly List<TextModel> _texts = [];
     private readonly List<ContextModel> _children = [];
-    private bool _sealed;
+    private bool _sealed, _hasKeys;
+    private long _generation;        // 初期化した回数
     private CallLog? _log;           // Verify のときだけ使う
     private int _logNumber;
 
@@ -66,23 +77,70 @@ public abstract class ContextModel
     protected TextModel Text(int contexts = 1, bool repeats = false)
     {
         CheckDeclaration(contexts);
-        return Kept(new TextModel(this, Symbols(4, contexts), Integer(contexts), Integer(),
-            DeclareSymbols(256, 16), DeclareSymbols(4096, 16), repeats ? Flag(TextModel.HitContexts) : default, repeats));
+        var text = Kept(new TextModel(Symbols(4, contexts), Integer(contexts), Integer(), DeclareContent(repeats)));
+        _texts.Add(text);
+        return text;
     }
+
+    private ByteCoding DeclareContent(bool repeats) =>
+        new(this, DeclareSymbols(256, 16), DeclareSymbols(4096, 16), repeats ? Flag(ByteCoding.HitContexts) : default, repeats);
 
     /// <summary>0〜件数−1 の番号の表を宣言する。</summary>
     /// <param name="style">書き方。</param>
     /// <param name="contexts">文脈の数。</param>
-    /// <param name="learnedBits">偏りを学ぶ、上のけた数(1〜16)。<see cref="NumberStyle.Runs"/> と <see cref="NumberStyle.Frequent"/> で使う。</param>
+    /// <param name="learnedBits">偏りを学ぶ、上のけた数(1〜16)。<see cref="NumberStyle.Runs"/>、<see cref="NumberStyle.Frequent"/>、<see cref="NumberStyle.Follow"/> で使う。</param>
     protected NumberModel Number(NumberStyle style = NumberStyle.Runs, int contexts = 1, int learnedBits = 12)
     {
         if (!Enum.IsDefined(style)) throw new ArgumentOutOfRangeException(nameof(style), style, "知らない書き方です。");
         if (learnedBits is < 1 or > 16) throw new ArgumentOutOfRangeException(nameof(learnedBits), learnedBits, "学ぶけた数は 1〜16 にしてください。");
         CheckDeclaration(contexts);
+        if (style == NumberStyle.Follow && contexts != 1) throw new ArgumentOutOfRangeException(nameof(contexts), contexts, "Follow の文脈は 1 つだけです。");
         return Kept(new NumberModel(style, contexts, learnedBits,
             style == NumberStyle.Runs ? Symbols(3, checked(contexts * NumberModel.Moves)) : default,
-            style is NumberStyle.Runs or NumberStyle.Frequent ? Flag(checked(contexts * (1 << learnedBits))) : default,
+            style == NumberStyle.Follow ? Flag(NumberModel.FollowHits) : default,
+            style is NumberStyle.Runs or NumberStyle.Frequent or NumberStyle.Follow ? Flag(checked(contexts * (1 << learnedBits))) : default,
             style == NumberStyle.Ascending ? Integer(checked(contexts * NumberModel.Moves)) : default));
+    }
+
+    /// <summary>
+    /// 書いたキーの番号表を宣言する。親を書くモデルが持ち、子は <see cref="Reference"/> で番号を書く。
+    /// このモデルを初期化したときだけ、空に戻る。
+    /// </summary>
+    /// <param name="capacity">件数の上限。超えたら例外にする。信頼できない相手のデータを読むなら、小さくする。</param>
+    /// <param name="comparer">キーの比べ方。等しいとみなすキーは、中身も同じでなければならない。</param>
+    protected KeyNumbers<TKey> Keys<TKey>(int capacity = 1048576, IEqualityComparer<TKey>? comparer = null) where TKey : notnull
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(capacity, 1);
+        CheckDeclaration(1);
+        _hasKeys = true;
+        return Kept(new KeyNumbers<TKey>(capacity, comparer));
+    }
+
+    /// <summary>残り回数による番号の書き方を宣言する。</summary>
+    protected CountModel Counts()
+    {
+        CheckDeclaration(1);
+        return Kept(new CountModel(Flag(), Integer()));
+    }
+
+    /// <summary>小さい順に並んだ文字列の書き方を宣言する。</summary>
+    /// <param name="repeats">前に出た並びから、次の 1 バイトを予想する。短い一覧では、かえって大きくなることがある。</param>
+    protected SortedTextModel SortedText(bool repeats = false)
+    {
+        CheckDeclaration(1);
+        return Kept(new SortedTextModel(Integer(), Integer(), DeclareContent(repeats)));
+    }
+
+    /// <summary>親のキーを番号で書く表を宣言する。</summary>
+    /// <param name="keys">先に書いた親の番号表。</param>
+    /// <param name="style">番号の書き方。</param>
+    /// <param name="contexts">文脈の数。</param>
+    /// <param name="learnedBits">偏りを学ぶ、上のけた数(1〜16)。</param>
+    protected ReferenceModel<TKey> Reference<TKey>(IKeyNumbers<TKey> keys, NumberStyle style = NumberStyle.Runs, int contexts = 1, int learnedBits = 12) where TKey : notnull
+    {
+        ArgumentNullException.ThrowIfNull(keys);
+        CheckDeclaration(contexts);
+        return Kept(new ReferenceModel<TKey>(keys, Integer(), Flag(contexts), Number(style, contexts, learnedBits)));
     }
 
     /// <summary>
@@ -137,10 +195,78 @@ public abstract class ContextModel
         return result;
     }
 
+    /// <summary>0〜<paramref name="max"/> の値を、どれも同じ出やすさで書く。学習しない。</summary>
+    /// <param name="c">符号化器か復号器。</param>
+    /// <param name="value">書く値。</param>
+    /// <param name="max">最大の値。読む側も、同じ値を先に知っていること。</param>
+    protected static ulong Within<TC>(ref TC c, ulong value, ulong max) where TC : struct, IContextCoder, allows ref struct
+    {
+        const int FirstBits = 30;
+        if (!TC.IsDecoding && value > max) Throw.BadCall(false, $"値 {value} が、最大の {max} を超えています。");
+        ulong result = 0;
+        while (max != 0)
+        {
+            int rest = Math.Max(0, 64 - BitOperations.LeadingZeroCount(max) - FirstBits);
+            uint top = (uint)(max >> rest);
+            uint high = c.Uniform((uint)(value >> rest), top + 1);
+            result |= (ulong)high << rest;
+            ulong mask = (1UL << rest) - 1;
+            if (high != top)
+            {
+                // 下のけたは、どの値でも最大を超えない。上から 16 ビットずつ、そのまま書く。
+                while (rest > 0)
+                {
+                    int bits = Math.Min(rest, 16);
+                    rest -= bits;
+                    result |= (ulong)c.Raw((uint)(value >> rest) & (1u << bits) - 1, bits) << rest;
+                }
+                break;
+            }
+            value &= mask;
+            max &= mask;
+        }
+        return result;
+    }
+
     // ---- 計画 ----
 
     /// <summary>計画の番号(1〜252)。項目、順番、文脈のどれを変えたときも、必ず増やす。</summary>
     public virtual byte Plan => 1;
+
+    /// <summary>
+    /// 計画の番号、表の形、出発点から作る 8 バイトの値(仕様書 8.4 節)。Stream の見出しに入り、番号の増やし忘れの多くを見つける。
+    /// <c>Code</c> の中だけを変えた場合は変わらない。読んでも、学習の状態は変わらない。
+    /// </summary>
+    public virtual ulong Fingerprint
+    {
+        get
+        {
+            using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            AddFingerprint(hash);
+            return BinaryPrimitives.ReadUInt64LittleEndian(hash.GetHashAndReset());
+        }
+    }
+
+    private void AddFingerprint(IncrementalHash hash)
+    {
+        Span<byte> head = stackalloc byte[12];
+        head.Clear();
+        head[0] = Plan;
+        BinaryPrimitives.WriteInt32LittleEndian(head[4..], _symbols.Count);
+        BinaryPrimitives.WriteInt32LittleEndian(head[8..], _bits.Count);
+        hash.AppendData(head);
+        AddNumbers(hash, MemoryMarshal.Cast<Cdf16, ushort>(_symbols.Start));       // 累積値 15 個と学習回数
+        AddNumbers(hash, MemoryMarshal.Cast<BitModel, ushort>(_bits.Start));       // 確率と学習回数
+        foreach (var child in _children) child.AddFingerprint(hash);
+    }
+
+    private static void AddNumbers(IncrementalHash hash, ReadOnlySpan<ushort> numbers)
+    {
+        if (BitConverter.IsLittleEndian) { hash.AppendData(MemoryMarshal.AsBytes(numbers)); return; }
+        var swapped = new ushort[numbers.Length];
+        BinaryPrimitives.ReverseEndianness(numbers, swapped);
+        hash.AppendData(MemoryMarshal.AsBytes<ushort>(swapped));
+    }
 
     /// <summary>読むときの上限。信頼できない相手のデータを読むなら、小さくする。</summary>
     public virtual ContextLimits Limits => default;
@@ -158,10 +284,37 @@ public abstract class ContextModel
         }
     }
 
+    /// <summary>自分か、登録した子が、番号表(<see cref="Keys"/>)を持つ。</summary>
+    internal bool HasOwnKeys => _hasKeys || _children.Exists(child => child.HasOwnKeys);
+
+    /// <summary>初期化した回数の合計。使っている間に、ほかで初期化されたことに気づくために使う。</summary>
+    internal long Generation
+    {
+        get
+        {
+            long sum = _generation;
+            foreach (var child in _children) sum += child.Generation;
+            return sum;
+        }
+    }
+
+    /// <summary>作業用に広がった領域の大きさの合計(バイト)。確率表は含まない。</summary>
+    internal long WorkBytes
+    {
+        get
+        {
+            long sum = 0;
+            foreach (var kept in _kept) sum += kept.WorkBytes;
+            foreach (var child in _children) sum += child.WorkBytes;
+            return sum;
+        }
+    }
+
     /// <summary>1 通の始まりの状態へ戻す。前回が例外で終わっていてもよい。</summary>
     public void Reset()
     {
         if (!_sealed) Seal();
+        _generation++;
         _symbols.Reset();
         _bits.Reset();
         foreach (var kept in _kept) kept.Reset();
@@ -174,7 +327,7 @@ public abstract class ContextModel
 
     private void Seal()
     {
-        if (Plan is 0 or > 252) throw new InvalidOperationException($"計画番号 {Plan} は使えません。1〜252 にしてください。");
+        if (Plan is 0 or > MaxPlan) throw new InvalidOperationException($"計画番号 {Plan} は使えません。1〜{MaxPlan} にしてください。");
         _symbols.Seal();
         _bits.Seal();
         _sealed = true;
@@ -217,4 +370,14 @@ public abstract class ContextModel<T> : ContextModel
 
     /// <summary>古い計画で書いたデータを読むモデルを返す。読めない番号なら null。</summary>
     public virtual ContextModel<T>? ForPlan(byte plan) => null;
+
+    /// <summary>データに書かれた番号の計画を読むモデルを選ぶ。</summary>
+    internal ContextModel<T> Select(byte plan)
+    {
+        if (plan is 0 or > MaxPlan) Throw.Corrupt($"計画番号 {plan} は使えません。");
+        if (plan == Plan) return this;
+        var old = ForPlan(plan) ?? throw new InvalidDataException($"計画 {plan} のデータを読むモデルがありません。");
+        if (old.Plan != plan) throw new InvalidOperationException($"ForPlan({plan}) が、計画 {old.Plan} のモデルを返しました。");
+        return old;
+    }
 }

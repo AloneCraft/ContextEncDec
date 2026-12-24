@@ -15,8 +15,40 @@ public static class Results
         yield return ("words-repeats", Check(Samples.Words(2000), new ListContext<string?>(new WordContext(true)), (a, b) => a.SequenceEqual(b)));
         yield return ("chain", Check(Node.Chain(65), new NodeContext(), Node.Same));
         foreach (var style in Enum.GetValues<NumberStyle>())
-            foreach (int count in new[] { 1, 2, 3, 300, 65537, int.MaxValue })
+            foreach (int count in style == NumberStyle.Follow ? [1, 2, 3, 300, 65535, 65536] : new[] { 1, 2, 3, 300, 65537, int.MaxValue })
                 yield return ($"number-{style}-{count}", Check(Samples.Numbers(style, count, 1000), new NumbersContext(style), (a, b) => a.Count == b.Count && a.Values.SequenceEqual(b.Values)));
+        foreach (bool repeats in new[] { false, true })
+            yield return (repeats ? "column-repeats" : "column", Check(ColumnContext.Sample(3000), new ColumnContext(repeats), (a, b) => a.SequenceEqual(b)));
+        yield return ("within", Check(WithinContext.Sample(), new WithinContext(), (a, b) => a.SequenceEqual(b)));
+        yield return ("shop", CheckShop(Shop.Make(100, 600)));
+        yield return ("sales-independent", CheckStream(Samples.Sales(1000), 128, independent: true));
+        yield return ("sales-stream", CheckStream(Samples.Sales(1000), 128, independent: false));
+    }
+
+    private static byte[] CheckShop(Shop shop)
+    {
+        var stream = new MemoryStream();
+        shop.Write(stream);
+        stream.Position = 0;
+        return Shop.Read(stream).Same(shop) ? stream.ToArray() : throw new InvalidOperationException("読み戻した値が違います。");
+    }
+
+    public static byte[] SalesStream(List<Sale> sales, int blockSize, bool independent)
+    {
+        var stream = new MemoryStream();
+        using var writer = new ContextStreamWriter<Sale>(stream, new SaleContext(), independent);
+        foreach (var block in sales.Chunk(blockSize)) writer.WriteBlock(block);
+        writer.Complete();
+        return stream.ToArray();
+    }
+
+    private static byte[] CheckStream(List<Sale> sales, int blockSize, bool independent)
+    {
+        byte[] bytes = SalesStream(sales, blockSize, independent);
+        var back = new List<Sale>();
+        var reader = new ContextStreamReader<Sale>(new MemoryStream(bytes), new SaleContext());
+        while (reader.ReadBlock(back)) { }
+        return back.SequenceEqual(sales) ? bytes : throw new InvalidOperationException("読み戻した値が違います。");
     }
 
     private static byte[] Check<T>(T value, ContextModel<T> model, Func<T, T, bool> same)

@@ -20,7 +20,7 @@ public class NumberTests
     public void いろいろな件数で端の番号を書ける(NumberStyle style)
     {
         var dice = new Samples.Dice(9);
-        foreach (int count in Counts())
+        foreach (int count in Counts().Where(n => style != NumberStyle.Follow || n <= 65_536))
             foreach (int learned in new[] { 1, 12, 16 })
             {
                 int[] values = [0, count - 1, count - 1, 0, count / 2, Math.Min(count / 2 + 1, count - 1), 0, 0, dice.Next(count), dice.Next(count), count - 1];
