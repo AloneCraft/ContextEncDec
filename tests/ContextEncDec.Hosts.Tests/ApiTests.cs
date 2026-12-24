@@ -38,8 +38,6 @@ public class ApiTests
         string code = Regex.Match(text, "```csharp\\r?\\n(.*?)```", RegexOptions.Singleline).Groups[1].Value;
         // 節の見出しのコメントに書いてある、整形器の型制約を、ふつうの書き方に直す。
         code = Regex.Replace(code, @"(struct (?:MemoryPack|Apex)ContextFormatter<T, TModel>[^;]*|class ContextPackAttribute<T, TModel>[^;]*);", "$1 where TModel : ContextModel<T>, new();");
-        // この 3 つは、作る側のメソッド(KeepMap、Keys、Reference)にだけ notnull が書いてある。型にも同じ制約がないと、ビルドできない。
-        code = Regex.Replace(code, @"class (KeptMap<TKey, TValue>|KeyNumbers<TKey> : IKeyNumbers<TKey>|ReferenceModel<TKey>)", "class $1 where TKey : notnull");
         var root = CSharpSyntaxTree.ParseText(code, new CSharpParseOptions(LanguageVersion.Latest)).GetCompilationUnitRoot();
         foreach (var type in root.DescendantNodes().OfType<BaseTypeDeclarationSyntax>())
         {
