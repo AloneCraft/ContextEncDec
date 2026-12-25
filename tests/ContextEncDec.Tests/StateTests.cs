@@ -78,13 +78,14 @@ public class StateTests
         }
     }
 
-    [Fact]
-    public async Task 二回目からの書込みは確保しない()
-    {
-        // 段階的なコンパイルや GC の後には、実行環境が呼出し先の控えを作り直し、数キロバイトを確保することがある。
-        // どちらも起きないようにした別のプロセスで、1 回ごとに、ちょうど 0 バイトであることを確かめる。
-        Assert.Equal(["writes 784"], await ProbeProcess.Run("DOTNET_TieredCompilation", "allocations"));
-    }
+    // 段階的なコンパイルや GC の後には、実行環境が呼出し先の控えを作り直し、数キロバイトを確保することがある。
+    // どちらも起きないようにした別のプロセスで、1 回ごとに、ちょうど 0 バイトであることを確かめる。
+    // TieredCompilation を止めると、初めから最適化したコードで動く。TC_CallCounting を止めると、起動直後の、最適化の前のコードのまま動く。
+    [Theory]
+    [InlineData("DOTNET_TieredCompilation")]
+    [InlineData("DOTNET_TC_CallCounting")]
+    public async Task 二回目からの書込みは確保しない(string turnOff)
+        => Assert.Equal(["writes 931"], await ProbeProcess.Run(turnOff, "allocations"));
 
     [Fact]
     public void KeepMapは上限を超えたら最後の1件だけを残す()

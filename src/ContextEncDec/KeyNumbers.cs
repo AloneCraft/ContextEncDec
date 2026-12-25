@@ -74,7 +74,8 @@ public sealed class KeyNumbers<TKey> : IKeyNumbers<TKey>, IResettable, IKeyTable
     /// <param name="key">キー。同じキーを 2 回足すと、書くときに例外になる。</param>
     public void Add<TC>(ref TC c, TKey key) where TC : struct, IContextCoder, allows ref struct
     {
-        if (key is null) Throw.BadKey(TC.IsDecoding);
+        // 値型のキーは null にならない。最適化の前のコードが、null と比べるだけのためにボックス化しないように、先に型で分ける。
+        if (!typeof(TKey).IsValueType && key is null) Throw.BadKey(TC.IsDecoding);
         if (_inUse) Throw.BadUse(TC.IsDecoding, "番号を使い始めた番号表に、キーは足せません。親をすべて書いてから、子を書いてください。");
         if (_keys.Count >= _capacity) Throw.BadUse(TC.IsDecoding, $"番号表の件数が、上限の {_capacity} を超えます。");
         if (_keys.Count == 0) _fromReading = TC.IsDecoding;

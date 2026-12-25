@@ -44,7 +44,8 @@ public sealed class ReferenceModel<TKey> : IResettable where TKey : notnull
     /// </summary>
     public TKey? CodeOrNull<TC>(ref TC c, TKey? key, int context = 0) where TC : struct, IContextCoder, allows ref struct
     {
-        if (CodePresence(ref c, key is not null, context)) return Code(ref c, key!, context);
+        // 値型のキーは null にならない。最適化の前のコードが、null と比べるだけのためにボックス化しないように、先に型で分ける。
+        if (CodePresence(ref c, typeof(TKey).IsValueType || key is not null, context)) return Code(ref c, key!, context);
         if (default(TKey) is not null) Throw.Corrupt("null にならないキーが null です。");       // 値型なので null を返せない
         return default;
     }
@@ -61,7 +62,7 @@ public sealed class ReferenceModel<TKey> : IResettable where TKey : notnull
         int number = 0;
         if (!TC.IsDecoding)
         {
-            ArgumentNullException.ThrowIfNull(key);
+            if (!typeof(TKey).IsValueType) ArgumentNullException.ThrowIfNull(key);       // 理由は CodeOrNull と同じ
             number = _keys.IndexOf(key) - range.First;
             if ((uint)number >= (uint)range.Count)
                 throw new ArgumentException(range.Count == _startCount ? $"親にないキーです: {key}" : $"候補の中にないキーです: {key}", nameof(key));

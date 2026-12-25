@@ -51,6 +51,10 @@ public static class Allocations
         Run("customers", Shop.Make(60, 1).Customers, new ListContext<Customer>(customers));
         Run("places", Shop.Make(60, 1).Places, new ListContext<ShipTo>(new ShipToContext(customers.Ids)));
         Run("counts", new int[] { 5, 1, 3, 1, 9 }, new TallyContext());
+        int[] numbers = [.. Enumerable.Range(0, 100)];
+        Run("references-text", numbers.Select(i => $"k{i}").ToArray(), new ReferencesContext<string>());
+        Run("references-number", numbers, new ReferencesContext<int>());
+        Run("references-pair", numbers.Select(i => ($"k{i}", i)).ToArray(), new ReferencesContext<(string, int)>());
         // Stream。書込み器を作るときと、1 塊目の分は数えない。
         foreach (bool independent in new[] { false, true })
         {
@@ -85,6 +89,25 @@ public sealed class TallyContext : ContextModel<int[]>
     {
         _numbers.Begin(ref c, v, v.Length);
         for (int i = 0; i < v.Length; i++) for (int k = 0; k < v[i]; k++) _numbers.Code(ref c, i);
+        return v;
+    }
+}
+
+/// <summary>キーを番号表へ足してから、同じキーを、参照の 3 通りの書き方で書く。</summary>
+public sealed class ReferencesContext<TKey> : ContextModel<TKey[]> where TKey : notnull
+{
+    private readonly KeyNumbers<TKey> _keys;
+    private readonly ReferenceModel<TKey> _reference;
+    public ReferencesContext() { _keys = Keys<TKey>(); _reference = Reference(_keys); }
+    public override TKey[] Code<TC>(ref TC c, TKey[] v)
+    {
+        foreach (var key in v) _keys.Add(ref c, key);
+        foreach (var key in v)
+        {
+            _reference.Code(ref c, key);
+            _reference.Code(ref c, key, new KeyRange(0, v.Length));
+            _reference.CodeOrNull(ref c, key);
+        }
         return v;
     }
 }
