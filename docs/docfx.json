@@ -40,6 +40,7 @@
       "index.js",
       "guide.html",
       "guide.css",
+      "guide-dock.css",
       "guide.js",
       "guide-kit.js",
       "page-design/tokens.css",

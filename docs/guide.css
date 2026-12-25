@@ -2,6 +2,8 @@
    正本は AloneCraft/ApexPack の docs/guide.css。直すときは正本を直し、ほかへ同じ内容を写す。
    色・書体の値は AloneCraft/PageDesign v0.1.0 の tokens.css から取る。
    図の意味を分ける 4 色だけは、ここで決める。 */
+@import "./guide-dock.css";
+
 :root {
   color-scheme: light;
   --bg: var(--ac-docs-light-black);
@@ -62,10 +64,6 @@ code { font-family: var(--ac-font-mono); font-size: 0.92em; }
 .chapter { padding: 3rem 0 1rem; scroll-margin-top: 1rem; }
 .chapter + .chapter { border-top: 1px solid var(--line); }
 
-.fig { margin: 1.5rem 0; padding: 1.1rem; background: var(--panel); border: 1px solid var(--line); border-radius: var(--ac-docs-radius-figure); }
-.fig figcaption { margin-bottom: 0.9rem; }
-.fig figcaption strong { display: block; color: var(--strong); font-size: 1.05rem; }
-.fig figcaption span { color: var(--muted); font-size: 0.92rem; }
 .note { color: var(--muted); font-size: 0.85rem; margin: 0.8rem 0 0; }
 .detail { min-height: 1.8em; margin: 0.6rem 0 0; font-weight: 600; color: var(--strong); }
 
@@ -194,7 +192,6 @@ button.seg.is-on { border-color: var(--strong); box-shadow: 0 0 0 1px var(--stro
 .page-updated-stamp { width: min(54rem, 100% - 2rem); margin-inline: auto; }
 
 @media (max-width: 40rem) {
-  .fig { padding: 0.8rem; }
   .byte { width: 1.45rem; height: 1.45rem; font-size: 0.66rem; }
   .flow { flex-direction: column; }
   .flow li { flex-basis: auto; }
@@ -206,34 +203,3 @@ button.seg.is-on { border-color: var(--strong); box-shadow: 0 0 0 1px var(--stro
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
 }
-/* 操作の板。絵の外にあるつまみとボタンは、すべてここへ入れる。
-   画面の下に浮かぶ板は、いつも 1 枚だけ。いちばん大きく見えている図(is-active)の板が浮かび、図の終わりで図に収まる。
-   図の枠、板、変わった所の囲みを同じ色にして、つながりを見せる。付け外しは guide-kit.js が行う。 */
-.fig { --pad: 1.1rem; }
-.fig .fig-no { display: inline-block; margin-right: 0.5rem; padding: 0 0.5rem; border-radius: 4px; background: var(--soft); color: var(--strong); font-size: 0.85rem; font-weight: 700; }
-.fig.is-active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-.fig.is-active .fig-no { background: var(--accent); color: var(--bg); }
-.dock { margin: 1rem calc(-1 * var(--pad)) calc(-1 * var(--pad)); padding: 0 var(--pad) 0.7rem; background: var(--bg); border-top: 2px solid var(--line); border-radius: 0 0 var(--ac-docs-radius-figure) var(--ac-docs-radius-figure); }
-.fig.is-active .dock { position: sticky; bottom: 0; z-index: 5; border-top-color: var(--accent); box-shadow: 0 -6px 16px rgb(0 0 0 / 0.16), 0 0 0 1px var(--accent); }
-.dock-head { display: flex; align-items: center; margin: 0 calc(-1 * var(--pad)) 0.4rem; padding: 0.15rem var(--pad); background: var(--soft); color: var(--strong); font-size: 0.82rem; line-height: 1.6; }
-.dock-head span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dock-head .dock-where { flex: none; margin-left: 0.6rem; font-weight: 700; }
-.is-changed { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
-.dock-state { margin: 0 0 0.2rem; font-weight: 700; color: var(--strong); }
-.dock-state.is-good { color: var(--good); }
-.dock-state.is-bad { color: var(--bad); }
-.knob { display: grid; grid-template-columns: 7.5rem 1fr 7rem; align-items: center; gap: 0.7rem; min-height: 1.9rem; font-weight: 600; font-size: 0.92rem; }
-.knob input { width: 100%; margin: 0; accent-color: var(--accent); }
-.knob output { font-weight: 400; font-variant-numeric: tabular-nums; }
-.knob.is-buttons { grid-template-columns: 7.5rem 1fr; }
-.dock .tick { display: flex; align-items: center; gap: 0.5rem; min-height: 1.9rem; font-weight: 600; font-size: 0.92rem; }
-.dock .seg-buttons, .dock .toggles { margin: 0.3rem 0 0; }
-.dock .total { margin: 0; font-size: 1.4rem; }
-@media (max-width: 40rem) {
-  .fig { --pad: 0.8rem; }
-  .knob { grid-template-columns: 5.6rem 1fr 5.4rem; gap: 0.5rem; font-size: 0.82rem; }
-  .knob.is-buttons { grid-template-columns: 5.6rem 1fr; }
-  .dock .seg-buttons button, .dock .toggles button { font-size: 0.82rem; padding-inline: 0.5rem; }
-}
-/* 背の低い画面では、板が絵を隠しすぎるので浮かせない。 */
-@media (max-height: 26rem) { .fig.is-active .dock { position: static; } }

@@ -109,25 +109,31 @@ window.GuideKit = (() => {
       const parts = [...fig.querySelectorAll("[data-role], canvas")].filter((p) => !dock.contains(p) && !p.parentElement.closest("[data-role]"));
       // 横に送れる表は、囲みが欠けないように外側の箱を囲む。
       const frameOf = (p) => p.closest(".scroll") ?? p.closest("table") ?? p;
-      const look = (p) => (p.tagName === "CANVAS" ? p.toDataURL() : p.tagName === "IFRAME" ? {} : `${p.hidden}${p.innerHTML}`);
-      let before = new Map(), timer = 0, frame = 0;
+      const look = (p) => (p.tagName === "CANVAS" ? p.toDataURL() : p.tagName === "IFRAME" ? {} : `${p.hidden}${p.innerHTML}${p.innerText}`);
+      let before = new Map(), timer = 0, frame = 0, acted = false;
       const compare = () => {
+        const first = acted;
         frame = 0;
+        acted = false;
         const changed = parts.filter((p) => { const now = look(p), was = before.get(p); before.set(p, now); return now !== was; });
         if (!changed.length) return;
         changed.forEach((p) => frameOf(p).classList.add("is-changed"));
         const line = dock.getBoundingClientRect().top, rects = changed.map((p) => p.getBoundingClientRect());
         const visible = rects.some((r) => r.bottom > 20 && r.top < Math.min(line, innerHeight) - 20);
         where.textContent = visible ? "" : rects.every((r) => r.bottom <= 20) ? (ja ? "↑ 上の絵が変わりました" : "↑ Changed above") : (ja ? "↓ 下の絵が変わりました" : "↓ Changed below");
+        // 操作で図が短くなり、板が画面の上へ出たら、見える所まで戻す。動きの続きでは戻さない(次の図へ進んだ人を引き戻すため)。
+        if (first && line < 0) fig.scrollIntoView({ block: "end" });
         clearTimeout(timer);
         timer = setTimeout(() => { fig.querySelectorAll(".is-changed").forEach((p) => p.classList.remove("is-changed")); where.textContent = ""; }, 1500);
       };
       let until = 0;
       const soon = () => { frame ||= requestAnimationFrame(compare); };
       const start = () => { if (performance.now() > until) before = new Map(parts.map((p) => [p, look(p)])); until = performance.now() + 1500; };
+      // 選択ボタンは click が届く前に切り替わるので、押した時点の中身も覚える。
+      for (const type of ["pointerdown", "keydown"]) dock.addEventListener(type, start, true);
       for (const type of ["input", "click"]) {
         dock.addEventListener(type, start, true);
-        dock.addEventListener(type, soon);
+        dock.addEventListener(type, () => { acted = true; soon(); });
       }
       new MutationObserver((list) => {
         if (performance.now() > until || !list.some((m) => m.attributeName !== "class" || !parts.some((p) => frameOf(p) === m.target))) return;
