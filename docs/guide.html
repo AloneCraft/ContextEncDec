@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>図で分かる ContextEncDec — 仕組み・工夫・妥協・限界</title>
+  <meta name="description" content="ContextEncDec が何を解決するか、なぜ小さくなるのか、何をあきらめたのかを、動かせる図で説明します。" />
+  <link rel="stylesheet" href="page-design/tokens.css" />
+  <link rel="stylesheet" href="guide.css" />
+</head>
+<body>
+  <header class="guide-head">
+    <div class="wrap">
+      <p class="crumb"><a href="index.html">ContextEncDec</a> › 図で分かる ContextEncDec</p>
+      <h1>図で分かる ContextEncDec</h1>
+      <p class="lead">ContextEncDec は、次に来る値を予想しながら書いて、C# のデータを小さくするライブラリです。</p>
+      <p>このページでは、はじめての人に向けて、仕組みから限界までを順に説明します。どの章にも、動かせる図があります。</p>
+      <nav class="toc" aria-label="このページの章">
+        <a href="#what">1. 何をする物か</a>
+        <a href="#first">2. はじめての一歩</a>
+        <a href="#how">3. 仕組み</a>
+        <a href="#trick">4. 小さくする工夫</a>
+        <a href="#tradeoff">5. 妥協したこと</a>
+        <a href="#limit">6. 限界</a>
+        <a href="#future">7. これから</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section id="what" class="chapter">
+      <h2>1. 何をする物か</h2>
+      <p><strong>困りごと:</strong> 売上やログのような記録は、件数が増えるほど、保存先も通信も大きくなります。しかも中身は、似た値のくり返しです。</p>
+      <p><strong>ContextEncDec の答え:</strong> 次に来る値を<strong>予想</strong>し、よく当たる値ほど短く書きます。予想の<strong>ヒント</strong>は、データを知っているあなたが決めます。</p>
+
+      <figure class="fig" id="fig-hints">
+        <figcaption><strong>ヒントを 1 つずつ足していくと</strong><span>「次へ」で、売上 1,000 件の大きさが変わります。</span></figcaption>
+        <div class="seg-buttons">
+          <button type="button" data-role="prev">戻る</button>
+          <button type="button" data-role="next">次へ</button>
+          <span class="step-count" data-role="count"></span>
+        </div>
+        <p class="detail" data-role="explain" aria-live="polite"></p>
+        <pre class="code"><code data-role="code"></code></pre>
+        <div data-role="bars"></div>
+        <p class="note">実際に動かして確かめた大きさです。項目どうしの関係がはっきりした、練習用のデータなので、よく縮みます。</p>
+      </figure>
+    </section>
+
+    <section id="first" class="chapter">
+      <h2>2. はじめての一歩</h2>
+      <p>必要な言葉は 3 つだけです。</p>
+      <dl class="terms">
+        <div><dt>文脈</dt><dd>次の値を予想するためのヒントです。例: 通貨を予想するときの「国」。</dd></div>
+        <div><dt>予想表</dt><dd>どの値が出やすいかを覚えた表です。ヒントごとに 1 つ持ち、書くたびに賢くなります。</dd></div>
+        <div><dt>モデル</dt><dd>「どの項目を、どの順に、どのヒントで書くか」を決めるクラスです。あなたが書きます。</dd></div>
+      </dl>
+      <p>項目を 1 つ書くコードは、次の 1 行です。<code>context:</code> に、何番目の予想表を使うかを渡します。</p>
+      <pre class="code"><code>var currency = (Currency)_currency.Code(ref c, (int)v.Currency, context: (int)country);</code></pre>
+      <p>動く見本は、<a href="index.html#quickstart">製品ページの「まず動かす」</a>にあります。</p>
+    </section>
+
+    <section id="how" class="chapter">
+      <h2>3. 仕組み</h2>
+      <p>予想がよく当たるほど、書く量が減ります。ほぼ確実に当たる値なら、何件分かをまとめて 1 ビット(0 か 1 の 1 けた)で済みます。外れたときは、少し長くなるだけです。<strong>データが間違うことはありません。</strong></p>
+
+      <figure class="fig" id="fig-guess">
+        <figcaption><strong>通貨 1,000 件を、国のヒントあり・なしで書く</strong><span>国と通貨が合わない割合を変えてください。</span></figcaption>
+        <label class="slider">国と通貨が合わない割合 <output data-role="value"></output>
+          <input type="range" min="0" max="66" value="1" data-role="range" /></label>
+        <div data-role="bars"></div>
+        <p class="detail" data-role="detail" aria-live="polite"></p>
+        <p class="note">説明用の計算です。その場で作ったデータと、簡単にした予想表で見積もるので、ライブラリが書く大きさとは少し違います。</p>
+      </figure>
+
+      <h3>予想表は送らない</h3>
+      <p>予想表は、最初は何も知りません。1 件書くたびに覚えます。読む側も、1 件読むたびに同じように覚えます。だから、表を一緒に送る必要がありません。</p>
+      <ol class="flow" aria-label="書く側と読む側の流れ">
+        <li><b>ヒントを見る</b><span>両方が知っている値だけを使う</span></li>
+        <li><b>予想する</b><span>同じ表なので、同じ予想になる</span></li>
+        <li><b>書く、または読む</b><span>当たるほど短い</span></li>
+        <li><b>覚える</b><span>両方の表が、同じように変わる</span></li>
+      </ol>
+
+      <figure class="fig" id="fig-usable">
+        <figcaption><strong>どれがヒントに使えるか</strong><span>売上の「通貨」を予想します。候補を選んでください。</span></figcaption>
+        <div class="seg-buttons" role="group" aria-label="ヒントの候補" data-role="choices"></div>
+        <p class="verdict" data-role="verdict" aria-live="polite"></p>
+        <p class="note">決まりは 1 つだけです。<strong>読む側も、その時点で、同じ値を知っていること。</strong></p>
+      </figure>
+    </section>
+
+    <section id="trick" class="chapter">
+      <h2>4. 小さくする工夫</h2>
+
+      <h3>書くコードと読むコードを、1 つにする</h3>
+      <p>書く順番と読む順番がずれると、データは読めません。そこで、1 つの関数で両方を行います。書くときは渡した値を書き、読むときは渡した値を見ずに、読み取った値を返します。</p>
+      <figure class="fig" id="fig-mistake">
+        <figcaption><strong>ヒントには、返ってきた値を使う</strong><span>国が US の売上を、2 つの書き方で書いて、読みます。</span></figcaption>
+        <div class="seg-buttons" role="group" aria-label="書き方" data-role="choices"></div>
+        <pre class="code"><code data-role="code"></code></pre>
+        <table class="bits">
+          <thead><tr><th scope="col">向き</th><th scope="col">ヒントの値</th><th scope="col">使う予想表</th></tr></thead>
+          <tbody data-role="rows"></tbody>
+        </table>
+        <p class="verdict" data-role="verdict" aria-live="polite"></p>
+      </figure>
+      <p>この間違いは、見ただけでは気づきにくい物です。<code>ContextCoder.Verify</code> が、書くときと読むときで使った表を比べて、違いを例外で知らせます。</p>
+
+      <h3>数件しかないときは、先に練習させる</h3>
+      <p>予想は、件数が増えるほど上手になります。数件しかないデータでは、上手になる前に終わります。そこで、見本で先に練習させておけます。</p>
+      <figure class="fig" id="fig-prior">
+        <figcaption><strong>温度の記録 5 件を 1 通で送る</strong><span>練習に使っていない 200 通の平均です。</span></figcaption>
+        <div data-role="bars"></div>
+        <p class="note">見本 <a href="examples/SmallMessages.cs">SmallMessages.cs</a> の出力です。書く側と読む側が、同じ練習の結果を持つ必要があります。</p>
+      </figure>
+
+      <h3>まとめて書く</h3>
+      <figure class="fig" id="fig-block">
+        <figcaption><strong>温度の記録 1,000 件を、何件ずつ書くか</strong><span>ファイルや通信(Stream)に書くときの、全体の大きさです。</span></figcaption>
+        <div data-role="bars"></div>
+        <p class="note">見本 <a href="examples/SaveToStream.cs">SaveToStream.cs</a> の出力です。区切りごとに、約 13 バイトの長さと、壊れていないかを調べる値が付きます。</p>
+      </figure>
+    </section>
+
+    <section id="tradeoff" class="chapter">
+      <h2>5. 妥協したこと</h2>
+      <table class="pairs">
+        <caption>得たものと、あきらめたもの</caption>
+        <thead><tr><th scope="col">得たもの</th><th scope="col">そのために、あきらめたもの</th></tr></thead>
+        <tbody>
+          <tr><td>自分のデータに合わせて、よく縮む</td><td>型ごとに、モデルを手で書く。ヒントは自動で見つからない</td></tr>
+          <tr><td>予想表を送らないので小さい</td><td>前から順にしか読めない。途中の 1 件だけは取り出せない</td></tr>
+          <tr><td>MemoryPack や ApexPack の中へ、直接書ける</td><td>壊れたデータに、いつも気づけるわけではない。調べる値が付くのは Stream だけ</td></tr>
+          <tr><td>小さくなる</td><td>計算の分だけ遅くなる(<a href="#limit">6 章</a>)</td></tr>
+        </tbody>
+      </table>
+
+      <figure class="fig" id="fig-change">
+        <figcaption><strong>モデルを変えたあとで、古いデータを読む</strong><span>モデルには、版の番号(<code>Plan</code>)があります。</span></figcaption>
+        <div class="seg-buttons" role="group" aria-label="番号の扱い" data-role="choices"></div>
+        <p class="verdict" data-role="verdict" aria-live="polite"></p>
+        <p class="note">MemoryPack と ApexPack の中で使う場合です。番号の付け方は、<a href="text/Usage.html#36-書き方を変えるとき">使い方の 3.6 節</a>にあります。</p>
+      </figure>
+    </section>
+
+    <section id="limit" class="chapter">
+      <h2>6. 限界</h2>
+      <p>どんなデータでも、いちばん小さくなるわけではありません。長い文字列が多いデータでは、何にでも使える圧縮(Brotli)に負けることがあります。</p>
+
+      <figure class="fig" id="fig-real">
+        <figcaption><strong>本物のファイル一覧で比べる</strong><span>件数を選んでください。</span></figcaption>
+        <div class="seg-buttons" role="group" aria-label="件数" data-role="choices"></div>
+        <div data-role="bars"></div>
+        <p class="detail" data-role="detail" aria-live="polite"></p>
+        <p class="note">.NET の開発道具のフォルダーにあるファイルの、場所・名前・大きさ・更新時刻です。作る前の試作で測った値です。「くり返しも予想」は、<code>Text(repeats: true)</code> を付けた場合です。</p>
+      </figure>
+
+      <figure class="fig" id="fig-time">
+        <figcaption><strong>時間の目安</strong><span>10 項目の注文 1 件を書く時間です。短いほど速いことを表します。</span></figcaption>
+        <div data-role="bars"></div>
+        <p class="note">作る前の試作を、ほかの作業で忙しい 1 台の Windows パソコン(Core i7-14700F)で測りました。幅のある値は、いちばん遅い側で棒を描いています。大事な用途では、自分のデータで測ってください。</p>
+      </figure>
+
+      <h3>使う前に知っておくこと</h3>
+      <div class="limits">
+        <details>
+          <summary>すでに使っている項目</summary>
+          <p>後から印を付けると、書き方が変わり、古いデータが読めなくなります。新しい項目を足して、そちらに付けてください。</p>
+        </details>
+        <details>
+          <summary>知らない相手から届いたデータ</summary>
+          <p>元に戻した後の大きさ(256 MiB)と、入れ子の深さ(64)に上限があります。超えると例外になります。値の内容が正しいかどうかは、別に確かめてください。</p>
+        </details>
+        <details>
+          <summary>秘密のデータ</summary>
+          <p>暗号の代わりにはなりません。同じモデルがあれば、誰でも読めます。練習の結果のファイルには、見本の文字列がそのまま入ります。</p>
+        </details>
+        <details>
+          <summary>複数のスレッド</summary>
+          <p>1 つのモデルを、同時に使えません。スレッドごとに 1 つ作ります。MemoryPack と ApexPack の中では、自動で分かれます。</p>
+        </details>
+      </div>
+    </section>
+
+    <section id="future" class="chapter">
+      <h2>7. これから</h2>
+      <p>確かめたことと、まだ確かめていないことを分けて示します。</p>
+
+      <figure class="fig" id="fig-map">
+        <figcaption><strong>いまの立ち位置</strong><span>知りたい状態だけを選べます。</span></figcaption>
+        <div class="seg-buttons" role="group" aria-label="状態で絞り込む" data-role="filters"></div>
+        <ul class="map" data-role="items"></ul>
+      </figure>
+
+      <h3>次に読むページ</h3>
+      <ul class="next">
+        <li><a href="index.html#quickstart">見本を動かす</a></li>
+        <li><a href="text/Guide.html">やさしい説明書(1 項目ずつ、順番に書いてみる)</a></li>
+        <li><a href="text/Usage.html">使い方(自分の型で書く)</a></li>
+        <li><a href="text/Specification.html">仕様書(仕組みとバイトの並び)</a></li>
+        <li><a href="api/index.html">API の一覧</a></li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="guide-foot"><div class="wrap"><a href="index.html">ContextEncDec のトップへ戻る</a></div></footer>
+  <noscript><p class="wrap">図を動かすには、JavaScript を有効にしてください。文章は、このままで読めます。</p></noscript>
+  <script src="guide-kit.js"></script>
+  <script src="guide.js"></script>
+</body>
+</html>

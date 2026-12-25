@@ -12,3 +12,6 @@ artifacts/
 __pycache__/
 *.pyc
 .DS_Store
+docs/_site/
+docs/api/*.yml
+docs/api/.manifest

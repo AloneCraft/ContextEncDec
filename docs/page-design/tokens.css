@@ -1,0 +1,111 @@
+/* 生成物。手で直さない。
+   正本は tokens/tokens.json。直すときは tokens.json を直して、node scripts/build-tokens.mjs を実行する。
+   版 0.1.0。
+   名前の形: --<接頭辞>-<組>-<light か dark>-<名前> が色、--<接頭辞>-<組>-<名前> が表示に依らない値。
+   ここでは、明るい表示と暗い表示を切り替えない。切り替えは、使う側(themes/、interactive/)が行う。 */
+
+:root {
+	/* 全体 */
+	--ac-font-sans: system-ui, -apple-system, 'Segoe UI', 'Hiragino Sans', 'Noto Sans JP', 'Yu Gothic UI', sans-serif;
+	--ac-font-mono: ui-monospace, 'Cascadia Code', 'SFMono-Regular', Consolas, monospace;
+
+	/* docs: 文書(Starlight)。名前は Starlight の色の番号に合わせる */
+	--ac-docs-light-accent-low: #d4ecf8;
+	--ac-docs-dark-accent-low: #0c2a3a;
+	--ac-docs-light-accent: #1b6c99;
+	--ac-docs-dark-accent: #3aa3d6;
+	--ac-docs-light-accent-high: #0e3a54;
+	--ac-docs-dark-accent-high: #bfe6f8;
+	--ac-docs-light-white: #10151b;
+	--ac-docs-dark-white: #ffffff;
+	--ac-docs-light-gray-1: #1d252e;
+	--ac-docs-dark-gray-1: #e8edf3;
+	--ac-docs-light-gray-2: #333d49;
+	--ac-docs-dark-gray-2: #c3ccd7;
+	--ac-docs-light-gray-3: #55606d;
+	--ac-docs-dark-gray-3: #8b98a8;
+	--ac-docs-light-gray-4: #8a95a1;
+	--ac-docs-dark-gray-4: #556170;
+	--ac-docs-light-gray-5: #c5ccd4;
+	--ac-docs-dark-gray-5: #2a3340;
+	--ac-docs-light-gray-6: #eef1f4;
+	--ac-docs-dark-gray-6: #141b24;
+	--ac-docs-light-gray-7: #f7f8fa;
+	--ac-docs-dark-gray-7: #141b24; /* 導いた値 */
+	--ac-docs-light-black: #ffffff;
+	--ac-docs-dark-black: #070a0e;
+	--ac-docs-light-figure-ground: #ffffff;
+	--ac-docs-dark-figure-ground: #ffffff;
+	--ac-docs-radius-figure: 0.5rem;
+	--ac-docs-frame-min-height: 480px;
+
+	/* site: ブランドページ(AloneCraft のトップ、サポート)。中立の色 */
+	--ac-site-light-bg: #f6f6f4;
+	--ac-site-dark-bg: #111214;
+	--ac-site-light-surface: #ffffff;
+	--ac-site-dark-surface: #191b1e;
+	--ac-site-light-border: #dcdcd8;
+	--ac-site-dark-border: #2c2f34;
+	--ac-site-light-text: #1b1c1e;
+	--ac-site-dark-text: #e9eaec;
+	--ac-site-light-muted: #5e6166;
+	--ac-site-dark-muted: #a0a4ab;
+	--ac-site-light-accent: #2b5c8a;
+	--ac-site-dark-accent: #8db8e0;
+	--ac-site-light-accent-text: #ffffff;
+	--ac-site-dark-accent-text: #0d1117;
+	--ac-site-line-height: 1.75;
+	--ac-site-content-width: 72rem;
+	--ac-site-radius-pill: 999px;
+	--ac-site-radius-button: 0.4rem;
+	--ac-site-radius-card: 0.6rem;
+
+	/* omni: Omni の製品紹介ページ。常に暗い画面 */
+	--ac-omni-dark-bg: #05070a;
+	--ac-omni-dark-surface: #0c1016;
+	--ac-omni-dark-border: #1d2530;
+	--ac-omni-dark-text: #e8edf3;
+	--ac-omni-dark-muted: #98a4b3;
+	--ac-omni-dark-accent: #7cd0f5;
+	--ac-omni-dark-accent-text: #04121b;
+	--ac-omni-dark-warm: #f0c27a;
+
+	/* interactive: 操作できる図。明るい値は今の図 11 個の実物。暗い値は、まだどの図にも無い */
+	--ac-interactive-light-ink: #10151b;
+	--ac-interactive-dark-ink: #ffffff; /* 導いた値 */
+	--ac-interactive-light-muted: #55606d;
+	--ac-interactive-dark-muted: #8b98a8; /* 導いた値 */
+	--ac-interactive-light-line: #d5dbe3;
+	--ac-interactive-dark-line: #2a3340; /* 仮の値 */
+	--ac-interactive-light-line-faint: #eef1f5;
+	--ac-interactive-dark-line-faint: #141b24; /* 仮の値 */
+	--ac-interactive-light-accent: #1b6c99;
+	--ac-interactive-dark-accent: #3aa3d6; /* 導いた値 */
+	--ac-interactive-light-on-accent: #ffffff;
+	--ac-interactive-dark-on-accent: #0c2a3a; /* 仮の値 */
+	--ac-interactive-light-warm: #c2410c;
+	--ac-interactive-dark-warm: #f0c27a; /* 仮の値 */
+	--ac-interactive-light-good: #15803d;
+	--ac-interactive-dark-good: #15803d; /* 仮の値 */
+	--ac-interactive-light-bg: #ffffff;
+	--ac-interactive-dark-bg: #070a0e; /* 導いた値 */
+	--ac-interactive-light-panel: #f4f6f9;
+	--ac-interactive-dark-panel: #141b24; /* 仮の値 */
+	--ac-interactive-light-canvas: #fbfcfd;
+	--ac-interactive-dark-canvas: #070a0e; /* 仮の値 */
+	--ac-interactive-light-stage: #0e1420;
+	--ac-interactive-dark-stage: #0e1420; /* 導いた値 */
+	--ac-interactive-light-stage-ink: #e8edf3;
+	--ac-interactive-dark-stage-ink: #e8edf3; /* 導いた値 */
+	--ac-interactive-light-stage-label: rgba(14, 20, 32, 0.72);
+	--ac-interactive-dark-stage-label: rgba(14, 20, 32, 0.72); /* 導いた値 */
+	--ac-interactive-font-size: 14px;
+	--ac-interactive-line-height: 1.5;
+	--ac-interactive-font-size-title: 16px;
+	--ac-interactive-font-size-sub: 13px;
+	--ac-interactive-font-size-note: 12px;
+	--ac-interactive-body-padding: 14px 16px 18px;
+	--ac-interactive-panel-padding: 12px 14px;
+	--ac-interactive-radius-control: 6px;
+	--ac-interactive-radius-panel: 8px;
+}
