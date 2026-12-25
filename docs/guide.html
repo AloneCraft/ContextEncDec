@@ -35,15 +35,17 @@
 
       <figure class="fig" id="fig-hints">
         <figcaption><strong>ヒントを 1 つずつ足していくと</strong><span>「次へ」で、売上 1,000 件の大きさが変わります。</span></figcaption>
-        <div class="seg-buttons">
-          <button type="button" data-role="prev">戻る</button>
-          <button type="button" data-role="next">次へ</button>
-          <span class="step-count" data-role="count"></span>
-        </div>
         <p class="detail" data-role="explain" aria-live="polite"></p>
         <pre class="code"><code data-role="code"></code></pre>
         <div data-role="bars"></div>
         <p class="note">実際に動かして確かめた大きさです。項目どうしの関係がはっきりした、練習用のデータなので、よく縮みます。</p>
+        <div class="dock" role="group" aria-label="操作">
+          <div class="seg-buttons">
+            <button type="button" data-role="prev">戻る</button>
+            <button type="button" data-role="next">次へ</button>
+            <span class="step-count" data-role="count"></span>
+          </div>
+        </div>
       </figure>
     </section>
 
@@ -66,11 +68,12 @@
 
       <figure class="fig" id="fig-guess">
         <figcaption><strong>通貨 1,000 件を、国のヒントあり・なしで書く</strong><span>国と通貨が合わない割合を変えてください。</span></figcaption>
-        <label class="slider">国と通貨が合わない割合 <output data-role="value"></output>
-          <input type="range" min="0" max="66" value="1" data-role="range" /></label>
         <div data-role="bars"></div>
         <p class="detail" data-role="detail" aria-live="polite"></p>
         <p class="note">説明用の計算です。その場で作ったデータと、簡単にした予想表で見積もるので、ライブラリが書く大きさとは少し違います。</p>
+        <div class="dock" role="group" aria-label="操作">
+          <label class="knob"><span>国と通貨が合わない割合</span><input type="range" min="0" max="66" value="1" data-role="range" /><output data-role="value"></output></label>
+        </div>
       </figure>
 
       <h3>予想表は送らない</h3>
@@ -84,9 +87,11 @@
 
       <figure class="fig" id="fig-usable">
         <figcaption><strong>どれがヒントに使えるか</strong><span>売上の「通貨」を予想します。候補を選んでください。</span></figcaption>
-        <div class="seg-buttons" role="group" aria-label="ヒントの候補" data-role="choices"></div>
         <p class="verdict" data-role="verdict" aria-live="polite"></p>
         <p class="note">決まりは 1 つだけです。<strong>読む側も、その時点で、同じ値を知っていること。</strong></p>
+        <div class="dock" role="group" aria-label="操作">
+          <div class="seg-buttons" role="group" aria-label="ヒントの候補" data-role="choices"></div>
+        </div>
       </figure>
     </section>
 
@@ -97,13 +102,15 @@
       <p>書く順番と読む順番がずれると、データは読めません。そこで、1 つの関数で両方を行います。書くときは渡した値を書き、読むときは渡した値を見ずに、読み取った値を返します。</p>
       <figure class="fig" id="fig-mistake">
         <figcaption><strong>ヒントには、返ってきた値を使う</strong><span>国が US の売上を、2 つの書き方で書いて、読みます。</span></figcaption>
-        <div class="seg-buttons" role="group" aria-label="書き方" data-role="choices"></div>
         <pre class="code"><code data-role="code"></code></pre>
         <table class="bits">
           <thead><tr><th scope="col">向き</th><th scope="col">ヒントの値</th><th scope="col">使う予想表</th></tr></thead>
           <tbody data-role="rows"></tbody>
         </table>
         <p class="verdict" data-role="verdict" aria-live="polite"></p>
+        <div class="dock" role="group" aria-label="操作">
+          <div class="seg-buttons" role="group" aria-label="書き方" data-role="choices"></div>
+        </div>
       </figure>
       <p>この間違いは、見ただけでは気づきにくい物です。<code>ContextCoder.Verify</code> が、書くときと読むときで使った表を比べて、違いを例外で知らせます。</p>
 
@@ -138,9 +145,11 @@
 
       <figure class="fig" id="fig-change">
         <figcaption><strong>モデルを変えたあとで、古いデータを読む</strong><span>モデルには、版の番号(<code>Plan</code>)があります。</span></figcaption>
-        <div class="seg-buttons" role="group" aria-label="番号の扱い" data-role="choices"></div>
         <p class="verdict" data-role="verdict" aria-live="polite"></p>
         <p class="note">MemoryPack と ApexPack の中で使う場合です。番号の付け方は、<a href="text/Usage.html#36-書き方を変えるとき">使い方の 3.6 節</a>にあります。</p>
+        <div class="dock" role="group" aria-label="操作">
+          <div class="seg-buttons" role="group" aria-label="番号の扱い" data-role="choices"></div>
+        </div>
       </figure>
     </section>
 
@@ -150,10 +159,12 @@
 
       <figure class="fig" id="fig-real">
         <figcaption><strong>本物のファイル一覧で比べる</strong><span>件数を選んでください。</span></figcaption>
-        <div class="seg-buttons" role="group" aria-label="件数" data-role="choices"></div>
         <div data-role="bars"></div>
         <p class="detail" data-role="detail" aria-live="polite"></p>
         <p class="note">.NET の開発道具のフォルダーにあるファイルの、場所・名前・大きさ・更新時刻です。作る前の試作で測った値です。「くり返しも予想」は、<code>Text(repeats: true)</code> を付けた場合です。</p>
+        <div class="dock" role="group" aria-label="操作">
+          <div class="seg-buttons" role="group" aria-label="件数" data-role="choices"></div>
+        </div>
       </figure>
 
       <figure class="fig" id="fig-time">
@@ -189,8 +200,10 @@
 
       <figure class="fig" id="fig-map">
         <figcaption><strong>いまの立ち位置</strong><span>知りたい状態だけを選べます。</span></figcaption>
-        <div class="seg-buttons" role="group" aria-label="状態で絞り込む" data-role="filters"></div>
         <ul class="map" data-role="items"></ul>
+        <div class="dock" role="group" aria-label="操作">
+          <div class="seg-buttons" role="group" aria-label="状態で絞り込む" data-role="filters"></div>
+        </div>
       </figure>
 
       <h3>次に読むページ</h3>
