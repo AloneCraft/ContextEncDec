@@ -44,6 +44,9 @@
       "guide.js",
       "guide-kit.js",
       "page-design/tokens.css",
+      "how/*.html",
+      "how/*.css",
+      "how/*.js",
       "examples/*.cs"
     ],
     "output": "_site",

@@ -3,6 +3,7 @@
 次に来る値を予想しながら書いて、C# のデータを小さくするライブラリです。MemoryPack、ApexPack、Stream と一緒に使います。.NET 9・10・11 で使えます。
 
 - **[図で分かる ContextEncDec(はじめての方へ)](https://alonecraft.com/ContextEncDec/guide.html)**
+- **[しくみを見る(触って分かる 8 ページ)](https://alonecraft.com/ContextEncDec/how/)**
 - **[製品ページ(大きさの比較・見本)](https://alonecraft.com/ContextEncDec/)**
 - **[使い方](docs/Usage.md)**
 - **[やさしい説明書](docs/Guide.md)**

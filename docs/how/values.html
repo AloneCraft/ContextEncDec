@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>数と文字の書き方 — ContextEncDec のしくみ</title>
+  <meta name="description" content="大きな数、差、文字列を、どう分けて書くのかを図で説明します。" />
+  <link rel="stylesheet" href="../page-design/tokens.css" />
+  <link rel="stylesheet" href="../guide.css" />
+  <link rel="stylesheet" href="lesson.css" />
+</head>
+<body>
+  <header class="guide-head">
+    <div class="wrap">
+      <p class="crumb"><a href="../index.html">ContextEncDec</a> › <a href="index.html">しくみを見る</a></p>
+      <h1>数と文字の書き方</h1>
+      <p class="lead">値の種類は無限にあります。1 つずつ割合を覚えることはできません。</p>
+      <p>そこで、値を小さな部品に分けます。予想できる部品だけを予想し、残りはそのまま書きます。</p>
+      <nav class="toc" aria-label="このページの内容">
+        <a href="#int">1. 数を分ける</a>
+        <a href="#diff">2. 差で書く</a>
+        <a href="#text">3. 文字列</a>
+        <a href="#repeat">4. 似た言葉</a>
+        <a href="#quiz">5. 確かめる</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section id="int" class="chapter">
+      <h2>1. 数は、けた数から書く</h2>
+      <p>12,345 が出る割合は分かりません。でも「だいたい 5 けたの数」という予想なら、よく当たります。</p>
+      <figure class="fig" id="fig-int">
+        <figcaption><strong>1 つの数を、3 つに分ける</strong><span>数を変えてください。</span></figcaption>
+        <div data-role="stage"></div>
+        <table class="bits"><thead><tr><th scope="col">部品</th><th scope="col">中身</th><th scope="col">書き方</th></tr></thead><tbody data-role="rows"></tbody></table>
+        <p class="detail" data-role="detail" aria-live="polite"></p>
+        <div class="dock" role="group" aria-label="操作">
+          <label class="knob"><span>数</span><input type="range" min="0" max="20" value="14" data-role="range" /><output data-role="value"></output></label>
+          <label class="tick"><input type="checkbox" data-role="minus" />負の数にする</label>
+        </div>
+      </figure>
+      <p>先頭の 1 は、書きません。けた数が分かれば、必ず 1 だと分かるからです。負の数は、0、−1、1、−2、2 … の順に番号を付けてから書きます。</p>
+    </section>
+
+    <section id="diff" class="chapter">
+      <h2>2. 前との差を書く</h2>
+      <p>伝票番号のように少しずつ増える数は、そのまま書くと毎回大きな数です。前との差なら、小さな数になります。</p>
+      <figure class="fig" id="fig-diff">
+        <figcaption><strong>そのまま書くか、差で書くか</strong><span>100 件の数を選んでください。</span></figcaption>
+        <h4>そのままの値</h4>
+        <div data-role="plain"></div>
+        <h4>前との差</h4>
+        <div data-role="delta"></div>
+        <div data-role="bars"></div>
+        <p class="detail" data-role="detail" aria-live="polite"></p>
+        <div class="dock" role="group" aria-label="操作">
+          <div class="knob is-buttons"><span>数の並び</span><div class="seg-buttons" data-role="choices" role="group" aria-label="数の並び"></div></div>
+        </div>
+      </figure>
+      <p>差が得になるのは、<strong>となりどうしが近いとき</strong>だけです。でたらめな数では、差のほうが散らばり、かえって大きくなります。</p>
+    </section>
+
+    <section id="text" class="chapter">
+      <h2>3. 同じ言葉は、番号で書く</h2>
+      <p>初めての言葉は 1 バイトずつ書きます。2 回目からは「何個前に覚えた言葉か」という番号だけを書きます。</p>
+      <figure class="fig" id="fig-text">
+        <figcaption><strong>言葉を続けて書く</strong><span>町の名前を選んで、書く長さを見てください。</span></figcaption>
+        <table class="bits"><thead><tr><th scope="col">言葉</th><th scope="col">書き方</th><th scope="col">長さ</th></tr></thead><tbody data-role="rows"></tbody></table>
+        <div class="dock" role="group" aria-label="操作">
+          <p class="total" data-role="total" aria-live="polite"></p>
+          <div class="seg-buttons" data-role="words" role="group" aria-label="言葉"></div>
+          <div class="seg-buttons"><button type="button" data-role="again">最初から</button></div>
+        </div>
+      </figure>
+      <p>初めての言葉でも、だんだん短くなります。文字の並び方のくせを覚えるからです。日本語の 1 文字は、ふつう 3 バイトです。</p>
+    </section>
+
+    <section id="repeat" class="chapter">
+      <h2>4. 途中まで同じ文字列</h2>
+      <p>ファイルの場所のように、<strong>途中まで同じ文字列</strong>もあります。そのときは「前にもこの並びがあった。次も同じだろう」と予想します。<code>Text(repeats: true)</code> と書くと使えます。</p>
+      <figure class="fig" id="fig-repeat">
+        <figcaption><strong>前の並びから、次の文字を当てる</strong><span>行数を変えたり、予想を外したりしてください。</span></figcaption>
+        <ol class="paths" data-role="lines"></ol>
+        <ul class="legend"><li><i class="k-value"></i>予想が当たった文字</li><li><i class="k-mark"></i>予想が外れた文字</li></ul>
+        <div data-role="bars"></div>
+        <div class="dock" role="group" aria-label="操作">
+          <label class="knob"><span>行数</span><input type="range" min="1" max="16" value="8" data-role="range" /><output data-role="value"></output></label>
+          <label class="tick"><input type="checkbox" data-role="on" checked />前の並びから予想する</label>
+        </div>
+      </figure>
+      <p>当たっている間は、1 文字をほとんど 0 ビットで書けます。</p>
+    </section>
+
+    <section id="quiz" class="chapter">
+      <h2>5. 確かめる</h2>
+      <p>どれも 100 件の整数です。1 つ目は差で、ほかはそのまま、<code>Integer</code> で書きます。<strong>いちばん大きくなるのは、どれでしょうか。</strong></p>
+      <figure class="fig" id="fig-quiz">
+        <figcaption><strong>いちばん大きくなる並び</strong><span>選ぶと、実際に書いた大きさが出ます。</span></figcaption>
+        <p data-role="verdict" aria-live="polite"></p>
+        <div data-role="bars"></div>
+        <div class="dock" role="group" aria-label="操作">
+          <div class="seg-buttons" role="group" aria-label="答え" data-role="choices"></div>
+        </div>
+      </figure>
+      <p class="big-answer"><b>値の性質に合わせて、書き方を選ぶ。</b><br />種類が少ない → <code>Symbols</code>。近い数が続く → 差。いろいろな大きさの数 → <code>Integer</code>。言葉 → <code>Text</code>。</p>
+    </section>
+
+    <nav class="pager" aria-label="前後のページ"><a href="hints.html">← ヒントの選び方</a><a href="reading.html">読む側と、壊れたデータ →</a></nav>
+  </main>
+
+  <footer class="guide-foot"><div class="wrap"><a href="index.html">しくみを見る(一覧)へ戻る</a></div></footer>
+  <noscript><p class="wrap">図を動かすには、JavaScript を有効にしてください。文章は、このままで読めます。</p></noscript>
+  <script src="../guide-kit.js"></script>
+  <script src="lesson-kit.js"></script>
+  <script src="codec.js"></script>
+  <script src="values.js"></script>
+</body>
+</html>

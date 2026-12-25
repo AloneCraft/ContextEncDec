@@ -2,6 +2,8 @@
   href: index.html
 - name: 図で分かる ContextEncDec
   href: guide.html
+- name: しくみを見る
+  href: how/index.html
 - name: やさしい説明書
   href: Guide.md
 - name: 使い方

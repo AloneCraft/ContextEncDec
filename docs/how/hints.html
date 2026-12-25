@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ヒントの選び方 — ContextEncDec のしくみ</title>
+  <meta name="description" content="どの値をヒントにすると縮むのか、増やしすぎるとどうなるのかを、その場で計算して確かめます。" />
+  <link rel="stylesheet" href="../page-design/tokens.css" />
+  <link rel="stylesheet" href="../guide.css" />
+  <link rel="stylesheet" href="lesson.css" />
+</head>
+<body>
+  <header class="guide-head">
+    <div class="wrap">
+      <p class="crumb"><a href="../index.html">ContextEncDec</a> › <a href="index.html">しくみを見る</a></p>
+      <h1>ヒントの選び方</h1>
+      <p class="lead">よいヒントは、次の値を言い当てます。悪いヒントは、かえって大きくします。</p>
+      <p>どれがよいかは、測れば分かります。このページの大きさは、どれもライブラリと同じ計算で出しています。</p>
+      <nav class="toc" aria-label="このページの内容">
+        <a href="#pick">1. ヒントを選ぶ</a>
+        <a href="#many">2. 増やしすぎの損</a>
+        <a href="#both">3. 読む側にも分かるか</a>
+        <a href="#quiz">4. 確かめる</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section id="pick" class="chapter">
+      <h2>1. ヒントで、表を分ける</h2>
+      <p>ヒントを付けるとは、<strong>場合ごとに、別の予想表を使うこと</strong>です。「国が日本のとき」「アメリカのとき」で、表を分けます。</p>
+      <figure class="fig" id="fig-pick">
+        <figcaption><strong>売上 1,000 件の、どれをヒントにするか</strong><span>予想したい項目と、ヒントを選んでください。</span></figcaption>
+        <p data-role="verdict" aria-live="polite"></p>
+        <div class="scroll"><table class="heat" data-role="table"></table></div>
+        <div data-role="bars"></div>
+        <p class="note">表の 1 行が、1 つの予想表です。数字は、その場合に出た件数です。1 行の中で 1 か所に集まるほど、当たります。</p>
+        <div class="dock" role="group" aria-label="操作">
+          <div class="knob is-buttons"><span>予想する項目</span><div class="seg-buttons" data-role="target" role="group" aria-label="予想する項目"></div></div>
+          <div class="knob is-buttons"><span>ヒント</span><div class="seg-buttons" data-role="hint" role="group" aria-label="ヒント"></div></div>
+        </div>
+      </figure>
+      <p>1 件は「国、通貨、商品」の順に書くと決めています。まだ書いていない項目は、ヒントにできません。</p>
+    </section>
+
+    <section id="many" class="chapter">
+      <h2>2. 増やしすぎると、損をする</h2>
+      <p>表を分けると、1 つの表に来る件数が減ります。どの表も、最初は何も知りません。<strong>覚え終わる前に、データが終わってしまいます。</strong></p>
+      <figure class="fig" id="fig-many">
+        <figcaption><strong>関係のないヒントを付けたとき</strong><span>ヒントの種類の数と、データの件数を変えてください。</span></figcaption>
+        <div data-role="stage"></div>
+        <div data-role="bars"></div>
+        <p class="detail" data-role="detail" aria-live="polite"></p>
+        <p class="note">5 種類の値を書きます。8 割は、4 種類の親で決まります。関係のないヒントは、でたらめな数です。</p>
+        <div class="dock" role="group" aria-label="操作">
+          <label class="knob"><span>種類の数</span><input type="range" min="0" max="10" value="6" data-role="range" /><output data-role="value"></output></label>
+          <div class="knob is-buttons"><span>データの件数</span><div class="seg-buttons" data-role="count" role="group" aria-label="データの件数"></div></div>
+        </div>
+      </figure>
+      <p>件数が多いほど、損は 1 件あたりでは小さくなります。それでも、得にはなりません。</p>
+    </section>
+
+    <section id="both" class="chapter">
+      <h2>3. 読む側にも、分かるヒントか</h2>
+      <p>読む側は、まだ読んでいない値を知りません。書く側だけが知っている値をヒントにすると、<strong>違う表を使ってしまいます。</strong></p>
+      <figure class="fig" id="fig-mistake">
+        <figcaption><strong>正しいヒントと、間違ったヒント</strong><span>通貨のヒントの書き方を選んでください。実際に書いて、読み戻します。</span></figcaption>
+        <pre class="code"><code data-role="code"></code></pre>
+        <div class="scroll"><table class="pairs-table" data-role="table"></table></div>
+        <p data-role="verdict" aria-live="polite"></p>
+        <div class="dock" role="group" aria-label="操作">
+          <div class="knob is-buttons"><span>ヒントの書き方</span><div class="seg-buttons" data-role="choices" role="group" aria-label="ヒントの書き方"></div></div>
+        </div>
+      </figure>
+      <p>正しい書き方は、いつも<strong>「書いた(読んだ)結果の値」</strong>を使います。<code>v.Country</code> は元のデータなので、読む側では空のままです。</p>
+      <p class="big-answer"><b>間違えても、例外にならないことがあります。</b><br />ライブラリの <code>ContextCoder.Verify</code> は、書いて読んで比べ、この間違いを見つけます。モデルを書いたら、必ず試してください。</p>
+    </section>
+
+    <section id="quiz" class="chapter">
+      <h2>4. 確かめる</h2>
+      <p>10 台の温度計が、順番に温度を送ってきます。前回とは、あまり変わりません。<strong>温度は、どう書くのがいちばん小さいでしょうか。</strong></p>
+      <figure class="fig" id="fig-quiz">
+        <figcaption><strong>1,000 件の温度</strong><span>選ぶと、実際に書いた大きさが出ます。</span></figcaption>
+        <p data-role="verdict" aria-live="polite"></p>
+        <div data-role="bars"></div>
+        <div class="dock" role="group" aria-label="操作">
+          <div class="seg-buttons" role="group" aria-label="答え" data-role="choices"></div>
+        </div>
+      </figure>
+      <p class="big-answer"><b>関係を知っている人が選び、大きさを測って決める。</b><br />迷ったら 1 つ足して測ります。減らなければ外します。</p>
+    </section>
+
+    <nav class="pager" aria-label="前後のページ"><a href="coder.html">← 計算を 1 歩ずつ見る</a><a href="values.html">数と文字の書き方 →</a></nav>
+  </main>
+
+  <footer class="guide-foot"><div class="wrap"><a href="index.html">しくみを見る(一覧)へ戻る</a></div></footer>
+  <noscript><p class="wrap">図を動かすには、JavaScript を有効にしてください。文章は、このままで読めます。</p></noscript>
+  <script src="../guide-kit.js"></script>
+  <script src="lesson-kit.js"></script>
+  <script src="codec.js"></script>
+  <script src="sales.js"></script>
+  <script src="hints.js"></script>
+</body>
+</html>

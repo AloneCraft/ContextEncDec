@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>数件だけのデータを縮める — ContextEncDec のしくみ</title>
+  <meta name="description" content="数件しかないデータでは、先に見本で練習させると小さくなります。その効果と注意点を確かめます。" />
+  <link rel="stylesheet" href="../page-design/tokens.css" />
+  <link rel="stylesheet" href="../guide.css" />
+  <link rel="stylesheet" href="lesson.css" />
+</head>
+<body>
+  <header class="guide-head">
+    <div class="wrap">
+      <p class="crumb"><a href="../index.html">ContextEncDec</a> › <a href="index.html">しくみを見る</a></p>
+      <h1>数件だけのデータを縮める</h1>
+      <p class="lead">数件では、覚える前に終わってしまいます。だから、先に練習させます。</p>
+      <p>通信で送る 1 通のように、小さなデータをよく縮める方法です。</p>
+      <nav class="toc" aria-label="このページの内容">
+        <a href="#size">1. 練習の効果</a>
+        <a href="#start">2. 何を覚えるか</a>
+        <a href="#wrong">3. 見本が違ったら</a>
+        <a href="#quiz">4. 確かめる</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section id="size" class="chapter">
+      <h2>1. 見本で練習してから書く</h2>
+      <p>10 台の温度計が、数件ずつ温度を送ってきます。1 通ごとに、何も知らない表から始まります。</p>
+      <figure class="fig" id="fig-size">
+        <figcaption><strong>1 通の大きさ</strong><span>1 通の件数と、練習に使う見本の数を変えてください。</span></figcaption>
+        <div data-role="bars"></div>
+        <p class="detail" data-role="detail" aria-live="polite"></p>
+        <p class="note">見本に使っていない 200 通の平均です。1 通 5 件、見本 500 通の条件は、<a href="../examples/SmallMessages.cs">C# の見本</a>と同じ書き方です。</p>
+        <div class="dock" role="group" aria-label="操作">
+          <div class="knob is-buttons"><span>1 通の件数</span><div class="seg-buttons" data-role="count" role="group" aria-label="1 通の件数"></div></div>
+          <div class="knob is-buttons"><span>見本の数</span><div class="seg-buttons" data-role="samples" role="group" aria-label="見本の数"></div></div>
+        </div>
+      </figure>
+      <p>件数が少ないほど、練習の効果が大きくなります。件数が多ければ、書きながら覚えられます。</p>
+    </section>
+
+    <section id="start" class="chapter">
+      <h2>2. 練習は、表の「出発点」を作る</h2>
+      <p>練習では、見本の中で何がどれだけ出たかを数えます。その割合を、表の最初の値にします。</p>
+      <figure class="fig" id="fig-start">
+        <figcaption><strong>「次の温度計」の表</strong><span>前の温度計を選んでください。</span></figcaption>
+        <div class="two"><div><h4>練習なし</h4><div data-role="plain"></div></div><div><h4>練習あり</h4><div data-role="trained"></div></div></div>
+        <p class="detail" data-role="detail" aria-live="polite"></p>
+        <div class="dock" role="group" aria-label="操作">
+          <label class="knob"><span>前の温度計</span><input type="range" min="0" max="10" value="3" data-role="range" /><output data-role="value"></output></label>
+        </div>
+      </figure>
+      <p>練習した後も、書きながら直し続けます。見本と少し違っても、だんだん合ってきます。</p>
+    </section>
+
+    <section id="wrong" class="chapter">
+      <h2>3. 見本と本番が違ったら</h2>
+      <p>練習は、見本と似たデータにだけ効きます。</p>
+      <figure class="fig" id="fig-wrong">
+        <figcaption><strong>本番だけ、傾向が変わったとき</strong><span>本番のデータを選んでください。見本は、いつも同じです。</span></figcaption>
+        <div data-role="bars"></div>
+        <p data-role="verdict" aria-live="polite"></p>
+        <div class="dock" role="group" aria-label="操作">
+          <div class="knob is-buttons"><span>本番のデータ</span><div class="seg-buttons" data-role="choices" role="group" aria-label="本番のデータ"></div></div>
+        </div>
+      </figure>
+      <p>読めなくなることはありません。ただ、縮みにくくなります。だから、<strong>見本は本番から取り、1 通の件数も本番にそろえます。</strong></p>
+    </section>
+
+    <section id="quiz" class="chapter">
+      <h2>4. 確かめる</h2>
+      <p>書く側は、練習した表を使いました。<strong>読む側が、練習の結果を読み込み忘れたら、どうなるでしょうか。</strong></p>
+      <figure class="fig" id="fig-quiz">
+        <figcaption><strong>読み込み忘れ</strong><span>選ぶと、実際に読んだ結果が出ます。</span></figcaption>
+        <p data-role="verdict" aria-live="polite"></p>
+        <div data-role="bars"></div>
+        <div class="dock" role="group" aria-label="操作">
+          <div class="seg-buttons" role="group" aria-label="答え" data-role="choices"></div>
+        </div>
+      </figure>
+      <p class="big-answer"><b>練習の結果は、書く側と読む側で同じ物を使う。</b><br />練習をやり直したら、モデルの番号(<code>Plan</code>)を増やします。練習の結果には、見本の文字列がそのまま入ります。秘密の文字列は、見本から外してください。</p>
+    </section>
+
+    <nav class="pager" aria-label="前後のページ"><a href="reading.html">← 読む側と、壊れたデータ</a><a href="try.html">自分の表で試す →</a></nav>
+  </main>
+
+  <footer class="guide-foot"><div class="wrap"><a href="index.html">しくみを見る(一覧)へ戻る</a></div></footer>
+  <noscript><p class="wrap">図を動かすには、JavaScript を有効にしてください。文章は、このままで読めます。</p></noscript>
+  <script src="../guide-kit.js"></script>
+  <script src="lesson-kit.js"></script>
+  <script src="codec.js"></script>
+  <script src="sales.js"></script>
+  <script src="small.js"></script>
+</body>
+</html>

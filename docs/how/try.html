@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>自分の表で試す — ContextEncDec のしくみ</title>
+  <meta name="description" content="CSV を貼り付けると、列ごとに書き方とヒントを選んで、どこまで小さくなるかを試せます。" />
+  <link rel="stylesheet" href="../page-design/tokens.css" />
+  <link rel="stylesheet" href="../guide.css" />
+  <link rel="stylesheet" href="lesson.css" />
+</head>
+<body>
+  <header class="guide-head">
+    <div class="wrap">
+      <p class="crumb"><a href="../index.html">ContextEncDec</a> › <a href="index.html">しくみを見る</a></p>
+      <h1>自分の表で試す</h1>
+      <p class="lead">手持ちの CSV を貼り付けて、どこまで小さくなるかを試せます。</p>
+      <p>計算は、すべてこのページの中で行います。<strong>データは、どこにも送りません。</strong></p>
+      <nav class="toc" aria-label="このページの内容">
+        <a href="#try">1. 試す</a>
+        <a href="#read">2. 結果の見方</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section id="try" class="chapter">
+      <h2>1. 列ごとに、書き方を選ぶ</h2>
+      <p>まずは見本の表で「自動で選ぶ」を押してください。慣れたら、自分の CSV を貼り付けます。</p>
+      <figure class="fig" id="fig-try">
+        <figcaption><strong>表を縮める</strong><span>CSV を書き換えると、すぐに計算し直します。</span></figcaption>
+        <textarea class="csv" data-role="csv" rows="7" spellcheck="false" aria-label="CSV"></textarea>
+        <div class="scroll"><table class="pairs-table" data-role="columns"></table></div>
+        <div data-role="bars"></div>
+        <p class="detail" data-role="detail" aria-live="polite"></p>
+        <details><summary>この書き方を C# で書くと</summary><pre class="code"><code data-role="code"></code></pre></details>
+        <p class="note">先頭から 2,000 行、12 列までを使います。gzip は、このブラウザーの機能で縮めた大きさです。</p>
+        <div class="dock" role="group" aria-label="操作">
+          <p class="total" data-role="total" aria-live="polite"></p>
+          <div class="dock-grid">
+          <label class="knob"><span>データ</span><select data-role="sample"></select></label>
+          <label class="knob"><span>列</span><select data-role="column"></select></label>
+          <label class="knob"><span>書き方</span><select data-role="way"></select></label>
+          <label class="knob"><span>ヒント</span><select data-role="hint"></select></label>
+          </div>
+          <div class="seg-buttons"><button type="button" data-role="auto">自動で選ぶ</button><button type="button" data-role="clear">すべて外す</button><button type="button" data-role="open">ファイルを開く</button></div>
+        </div>
+      </figure>
+    </section>
+
+    <section id="read" class="chapter">
+      <h2>2. 結果の見方</h2>
+      <table class="pairs"><thead><tr><th scope="col">こうなったら</th><th scope="col">考えられること</th></tr></thead><tbody>
+      <tr><td>gzip よりずっと小さい</td><td>列どうしの関係や、前の行との関係が効いています。</td></tr>
+      <tr><td>gzip とあまり変わらない</td><td>長い文字列が多いか、値がでたらめです。文字列には「途中まで同じ」も試してください。</td></tr>
+      <tr><td>gzip より大きい</td><td>同じ長い文字列が、列をまたいで何度も出ている場合です。この道具には向きません。</td></tr>
+      </tbody></table>
+      <p>「自動で選ぶ」は、列を左から順に見て、いちばん小さくなる書き方とヒントを 1 つずつ選びます。同じデータで選んで測るので、<strong>少しよく見えすぎます。</strong>本番で決めるときは、別のデータでも測ってください。</p>
+      <p>関係をよく知っている人なら、もっとよい書き方を選べます。たとえば「同じ商品の前回の価格との差」は、この道具でも選べます。</p>
+      <p class="big-answer"><b>小さくなる分は、どれだけ予想できるかで決まる。</b><br />ここまで読んだあなたは、もう自分のデータに合う書き方を考えられます。次は<a href="../text/Usage.html">使い方</a>へ進んでください。</p>
+    </section>
+
+    <nav class="pager" aria-label="前後のページ"><a href="small.html">← 数件だけのデータを縮める</a><span></span></nav>
+  </main>
+
+  <footer class="guide-foot"><div class="wrap"><a href="index.html">しくみを見る(一覧)へ戻る</a></div></footer>
+  <noscript><p class="wrap">図を動かすには、JavaScript を有効にしてください。文章は、このままで読めます。</p></noscript>
+  <script src="../guide-kit.js"></script>
+  <script src="lesson-kit.js"></script>
+  <script src="codec.js"></script>
+  <script src="sales.js"></script>
+  <script src="table.js"></script>
+  <script src="try.js"></script>
+</body>
+</html>

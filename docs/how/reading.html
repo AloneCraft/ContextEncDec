@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>読む側と、壊れたデータ — ContextEncDec のしくみ</title>
+  <meta name="description" content="予想表を送らなくても読める理由と、データが壊れたときに起きることを、実際に壊して確かめます。" />
+  <link rel="stylesheet" href="../page-design/tokens.css" />
+  <link rel="stylesheet" href="../guide.css" />
+  <link rel="stylesheet" href="lesson.css" />
+</head>
+<body>
+  <header class="guide-head">
+    <div class="wrap">
+      <p class="crumb"><a href="../index.html">ContextEncDec</a> › <a href="index.html">しくみを見る</a></p>
+      <h1>読む側と、壊れたデータ</h1>
+      <p class="lead">予想の表は、送っていません。それでも、読む側は元に戻せます。</p>
+      <p>その理由と、データが壊れたときに起きることを見ます。</p>
+      <nav class="toc" aria-label="このページの内容">
+        <a href="#mirror">1. 同じ予想をする</a>
+        <a href="#break">2. 壊してみる</a>
+        <a href="#trust">3. 相手を信用しない</a>
+        <a href="#quiz">4. 確かめる</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section id="mirror" class="chapter">
+      <h2>1. 書く側と読む側は、同じことをする</h2>
+      <p>読む側も、何も知らない表から始めます。1 件読むたびに、書く側と同じように表を直します。<strong>だから、いつも同じ予想になります。</strong></p>
+      <figure class="fig" id="fig-mirror">
+        <figcaption><strong>1 件ずつ、書いて読む</strong><span>「次へ」で進めてください。12 件を書いたデータを、読み戻しています。</span></figcaption>
+        <div class="two"><div><h4>書く側の表</h4><div data-role="writer"></div></div><div><h4>読む側の表</h4><div data-role="reader"></div></div></div>
+        <h4>読む側: 届いた数は、線のどこにあるか</h4>
+        <div data-role="stage"></div>
+        <div class="history" data-role="history" aria-label="読めた国"></div>
+        <div class="dock" role="group" aria-label="操作">
+          <p class="dock-state" data-role="detail" aria-live="polite"></p>
+          <div class="seg-buttons"><button type="button" data-role="prev">戻る</button><button type="button" data-role="next">次へ</button><span class="step-count" data-role="count"></span></div>
+        </div>
+      </figure>
+      <p>届いた数(点線)が、どの部分に入っているかを見れば、書いた国が分かります。</p>
+    </section>
+
+    <section id="break" class="chapter">
+      <h2>2. データを壊してみる</h2>
+      <p>予想が 1 か所ずれると、その後もずれます。これは、よく縮む代わりの弱みです。</p>
+      <figure class="fig" id="fig-break">
+        <figcaption><strong>売上 10 件のデータを壊して、読む</strong><span>壊す場所を変えてください。</span></figcaption>
+        <div class="bytes" data-role="bytes"></div>
+        <p data-role="verdict" aria-live="polite"></p>
+        <div class="scroll"><table class="pairs-table" data-role="table"></table></div>
+        <h4>すべての壊し方を試した結果</h4>
+        <div data-role="bars"></div>
+        <p class="note">検査値は CRC32C という計算の、4 バイトの確かめ用の数です。図では、しくみだけをまねています。本物の <code>ContextStreamWriter</code> は、書いた順番なども含めて確かめます。</p>
+        <div class="dock" role="group" aria-label="操作">
+          <div class="knob is-buttons"><span>壊し方</span><div class="seg-buttons" data-role="how" role="group" aria-label="壊し方"></div></div>
+          <label class="knob"><span>場所</span><input type="range" min="0" max="10" value="5" data-role="place" /><output data-role="value"></output></label>
+          <label class="tick"><input type="checkbox" data-role="crc" />検査値を付ける(Stream で使う形)</label>
+        </div>
+      </figure>
+      <p>検査値がないと、<strong>例外にならずに違う値が読めることがあります。</strong>検査値を付ければ、読み始める前に分かります。</p>
+    </section>
+
+    <section id="trust" class="chapter">
+      <h2>3. 小さなデータが、大きくふくらむ</h2>
+      <p>よく縮むということは、<strong>小さなデータから、大きな一覧が作れる</strong>ということです。だれかが悪意で作ったデータなら、メモリを使い切るかもしれません。</p>
+      <figure class="fig" id="fig-limit">
+        <figcaption><strong>同じ売上を並べたデータ</strong><span>件数と、読む側の上限を変えてください。</span></figcaption>
+        <div data-role="bars"></div>
+        <p data-role="verdict" aria-live="polite"></p>
+        <p class="note">1 件を 40 バイトとして数えた例です。縮めた大きさは、ライブラリと同じ計算で出しています。</p>
+        <div class="dock" role="group" aria-label="操作">
+          <label class="knob"><span>件数</span><input type="range" min="1" max="5" value="3" data-role="count" /><output data-role="value"></output></label>
+          <label class="knob"><span>読む側の上限</span><input type="range" min="0" max="10" value="8" data-role="limit" /><output data-role="limit-value"></output></label>
+        </div>
+      </figure>
+      <p>読む側は、メモリを取る前に「これから何件分を使うか」を数えます。上限(ふつうは 256 MiB)を超えるなら、メモリを取らずに例外にします。</p>
+    </section>
+
+    <section id="quiz" class="chapter">
+      <h2>4. 確かめる</h2>
+      <p>検査値のないデータで、1 ビットだけが変わりました。<strong>売上が 1 件だけのとき、例外にならずに違う値が読める割合は、どのくらいでしょうか。</strong></p>
+      <figure class="fig" id="fig-quiz">
+        <figcaption><strong>気づけない割合</strong><span>選ぶと、C# で測った結果が出ます。</span></figcaption>
+        <p data-role="verdict" aria-live="polite"></p>
+        <div data-role="bars"></div>
+        <div class="dock" role="group" aria-label="操作">
+          <div class="seg-buttons" role="group" aria-label="答え" data-role="choices"></div>
+        </div>
+      </figure>
+      <p class="big-answer"><b>例外が出ないことは、正しい証拠になりません。</b><br />ファイルや通信では、検査値の付く Stream を使ってください。MemoryPack や ApexPack の中で使うときは、必要なら外側に検査値を付けます。検査値は、わざと書き換えられたことまでは防げません。</p>
+    </section>
+
+    <nav class="pager" aria-label="前後のページ"><a href="values.html">← 数と文字の書き方</a><a href="small.html">数件だけのデータを縮める →</a></nav>
+  </main>
+
+  <footer class="guide-foot"><div class="wrap"><a href="index.html">しくみを見る(一覧)へ戻る</a></div></footer>
+  <noscript><p class="wrap">図を動かすには、JavaScript を有効にしてください。文章は、このままで読めます。</p></noscript>
+  <script src="../guide-kit.js"></script>
+  <script src="lesson-kit.js"></script>
+  <script src="codec.js"></script>
+  <script src="sales.js"></script>
+  <script src="reading.js"></script>
+</body>
+</html>

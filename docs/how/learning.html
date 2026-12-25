@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>予想は、どう上手になるのか — ContextEncDec のしくみ</title>
+  <meta name="description" content="予想の表が育つ様子、覚える強さ、めったに出ない値の扱いを、動かせる図で説明します。" />
+  <link rel="stylesheet" href="../page-design/tokens.css" />
+  <link rel="stylesheet" href="../guide.css" />
+  <link rel="stylesheet" href="lesson.css" />
+</head>
+<body>
+  <header class="guide-head">
+    <div class="wrap">
+      <p class="crumb"><a href="../index.html">ContextEncDec</a> › <a href="index.html">しくみを見る</a></p>
+      <h1>予想は、どう上手になるのか</h1>
+      <p class="lead">最初は何も知りません。1 件書くたびに、予想を少し直します。</p>
+      <p>予想の中身は、数字を並べた小さな表です。その表が育つ様子を見ます。</p>
+      <nav class="toc" aria-label="このページの内容">
+        <a href="#table">1. 1 件ごとに直す</a>
+        <a href="#rate">2. 強さを変える理由</a>
+        <a href="#floor">3. 外れても困らない</a>
+        <a href="#quiz">4. 確かめる</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section id="table" class="chapter">
+      <h2>1. 1 件ごとに、表を直す</h2>
+      <p>4 つの果物が、1 つずつ出てきます。表には「次に何が出そうか」の割合が入っています。</p>
+      <figure class="fig" id="fig-table">
+        <figcaption><strong>表を育てる</strong><span>果物を選んで、割合がどう動くかを見てください。</span></figcaption>
+        <div data-role="bars"></div>
+        <p class="detail" data-role="detail" aria-live="polite"></p>
+        <h4>動かす強さ</h4>
+        <div class="chips" data-role="chips"></div>
+        <p class="note">数字は「その値までの差の何分の 1 だけ近づけるか」です。32 回目からは、ずっと 1/64 です。</p>
+        <div class="dock" role="group" aria-label="操作">
+          <div class="knob is-buttons"><span>次に出た果物</span><div class="seg-buttons" data-role="push" role="group" aria-label="次に出た果物"></div></div>
+          <div class="knob is-buttons"><span>同じ物を続けて</span><div class="seg-buttons" data-role="many" role="group" aria-label="同じ物を続けて"></div></div>
+          <div class="seg-buttons"><button type="button" data-role="again">最初から</button></div>
+        </div>
+      </figure>
+      <p>出た物の割合が上がり、ほかは同じ割り合いで縮みます。<strong>やることは、この 1 つだけです。</strong></p>
+    </section>
+
+    <section id="rate" class="chapter">
+      <h2>2. だんだん、そっと直す</h2>
+      <p>強く直せば、すぐに覚えます。でも、1 回の外れにも振り回されます。弱く直せば落ち着きますが、覚えるのに時間がかかります。</p>
+      <figure class="fig" id="fig-rate">
+        <figcaption><strong>覚える強さを比べる</strong><span>「はい・いいえ」を 400 件書きます。データと強さを選んでください。</span></figcaption>
+        <div data-role="stage"></div>
+        <p class="detail" data-role="detail" aria-live="polite"></p>
+        <div data-role="bars"></div>
+        <p class="note">線は、表が予想する「はい」の割合です。点線は、本当の割合です。</p>
+        <div class="dock" role="group" aria-label="操作">
+          <div class="knob is-buttons"><span>データ</span><div class="seg-buttons" data-role="data" role="group" aria-label="データ"></div></div>
+          <div class="knob is-buttons"><span>強さ</span><div class="seg-buttons" data-role="way" role="group" aria-label="強さ"></div></div>
+        </div>
+      </figure>
+      <p>ContextEncDec は両方のよい所を取ります。<strong>最初は強く、慣れたらそっと直します。</strong>最後まで少しずつ動くので、途中で傾向が変わっても追い付きます。</p>
+    </section>
+
+    <section id="floor" class="chapter">
+      <h2>3. めったに出ない値にも、幅を残す</h2>
+      <p>同じ値ばかり続いても、別の値の割合を 0 にはしません。0 にすると、その値が来たときに書けなくなるからです。</p>
+      <figure class="fig" id="fig-floor">
+        <figcaption><strong>同じ国が続いた後の、次の 1 件</strong><span>続いた件数を変えてください。</span></figcaption>
+        <div data-role="stage"></div>
+        <div class="result-grid" data-role="result" aria-live="polite"></div>
+        <div class="dock" role="group" aria-label="操作">
+          <label class="knob"><span>続いた件数</span><input type="range" min="0" max="300" value="20" data-role="range" /><output data-role="value"></output></label>
+        </div>
+      </figure>
+      <p class="big-answer"><b>当たるほど短く、外れても書ける。</b><br />短くなるほうにも、長くなるほうにも、限りがあります。</p>
+    </section>
+
+    <section id="quiz" class="chapter">
+      <h2>4. 確かめる</h2>
+      <p>「はい」が 400 件続いた後、急に「いいえ」ばかりになりました。<strong>どうなるでしょうか。</strong></p>
+      <figure class="fig" id="fig-quiz">
+        <figcaption><strong>傾向が、急に逆になったとき</strong><span>選ぶと、実際に書いた長さが出ます。</span></figcaption>
+        <p data-role="verdict" aria-live="polite"></p>
+        <div data-role="bars"></div>
+        <div class="dock" role="group" aria-label="操作">
+          <div class="seg-buttons" role="group" aria-label="答え" data-role="choices"></div>
+        </div>
+      </figure>
+      <p class="big-answer"><b>予想の表は、データの中に入っていません。</b><br />読む側も同じ表から始めて、同じように直します。だから、同じ予想ができます。くわしくは<a href="reading.html">読む側のページ</a>で見ます。</p>
+    </section>
+
+    <nav class="pager" aria-label="前後のページ"><a href="why-small.html">← どうして小さくなるのか</a><a href="coder.html">計算を 1 歩ずつ見る →</a></nav>
+  </main>
+
+  <footer class="guide-foot"><div class="wrap"><a href="index.html">しくみを見る(一覧)へ戻る</a></div></footer>
+  <noscript><p class="wrap">図を動かすには、JavaScript を有効にしてください。文章は、このままで読めます。</p></noscript>
+  <script src="../guide-kit.js"></script>
+  <script src="lesson-kit.js"></script>
+  <script src="codec.js"></script>
+  <script src="learning.js"></script>
+</body>
+</html>

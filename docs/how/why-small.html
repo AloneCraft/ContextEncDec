@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>どうして小さくなるのか — ContextEncDec のしくみ</title>
+  <meta name="description" content="データが小さくなる理由を、予想のゲームと、本物と同じ計算で動く図で説明します。" />
+  <link rel="stylesheet" href="../page-design/tokens.css" />
+  <link rel="stylesheet" href="../guide.css" />
+  <link rel="stylesheet" href="lesson.css" />
+</head>
+<body>
+  <header class="guide-head">
+    <div class="wrap">
+      <p class="crumb"><a href="../index.html">ContextEncDec</a> › <a href="index.html">しくみを見る</a></p>
+      <h1>どうして小さくなるのか</h1>
+      <p class="lead">同じ中身なのに、29,174 バイトが 500 バイトになります。何も捨てていません。</p>
+      <p>なぜそんなことができるのかを、遊びながら確かめます。式を知らなくても読めます。</p>
+      <nav class="toc" aria-label="このページの内容">
+        <a href="#guess">1. 予想してみる</a>
+        <a href="#length">2. 当たりやすいほど短い</a>
+        <a href="#line">3. 全部を 1 つの数にする</a>
+        <a href="#real">4. 本物の 1,000 件で見る</a>
+        <a href="#quiz">5. 確かめる</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section id="guess" class="chapter">
+      <h2>1. 予想してみる</h2>
+      <p>お店の売上が、1 件ずつ届きます。次の売上は、どの国でしょうか。<strong>当ててみてください。</strong></p>
+      <figure class="fig" id="fig-guess">
+        <figcaption><strong>次の国を当てるゲーム</strong><span>国のボタンを押すと、答えが出ます。棒は、ContextEncDec の予想です。</span></figcaption>
+        <div data-role="rows"></div>
+        <div class="history" data-role="history" aria-label="これまでの答え"></div>
+        <div data-role="bars"></div>
+        <p class="note">緑は、いちばん長い棒の予想が当たった売上です。棒と長さは、ライブラリと同じ計算で出しています。1 ビットは、0 か 1 の 1 けたです。</p>
+        <div class="dock" role="group" aria-label="操作">
+          <p class="dock-state" data-role="detail" aria-live="polite"></p>
+          <div class="seg-buttons" data-role="answers" role="group" aria-label="次の国"></div>
+          <div class="seg-buttons"><button type="button" data-role="auto">残りを自動で進める</button><button type="button" data-role="again">最初から</button></div>
+        </div>
+      </figure>
+      <p>何件か続けると、「さっきと同じ国が多い」と気づきます。ContextEncDec も同じことに気づき、棒が偏っていきます。</p>
+      <p class="big-answer"><b>答え: 予想できることは、書かなくてもだいたい分かるからです。</b><br />だから、当たりやすい値は短く、めったに出ない値は長く書きます。</p>
+    </section>
+
+    <section id="length" class="chapter">
+      <h2>2. 当たりやすいほど短い</h2>
+      <p>「はい」か「いいえ」の答えを書くとします。ふつうは、1 件に 1 ビットかかります。では、「はい」がとても多いと分かっていたら、どうでしょうか。</p>
+      <figure class="fig" id="fig-length">
+        <figcaption><strong>予想の強さと、書く長さ</strong><span>つまみを動かして、「はい」の出やすさを変えてください。</span></figcaption>
+        <div data-role="stage"></div>
+        <div class="result-grid" data-role="result" aria-live="polite"></div>
+        <p class="detail" data-role="detail" aria-live="polite"></p>
+        <div class="dock" role="group" aria-label="操作">
+          <label class="knob"><span>「はい」の割合</span><input type="range" min="50" max="99" value="90" data-role="range" /><output data-role="value"></output></label>
+        </div>
+      </figure>
+      <p>外れたときは、かえって長くなります。それでも、当たる回数のほうがずっと多いので、全体では短くなります。</p>
+      <details>
+        <summary>長さの決まり(式で知りたい人へ)</summary>
+        <p>割合が半分になるごとに、1 ビット長くなります。1/2 なら 1 ビット、1/4 なら 2 ビット、1/8 なら 3 ビットです。式では <code>長さ = −log₂(割合)</code> と書きます。</p>
+      </details>
+    </section>
+
+    <section id="line" class="chapter">
+      <h2>3. 全部を 1 つの数にする</h2>
+      <p>ここで困ったことが起きます。90% の「はい」は 0.15 ビットです。でも、<strong>0.15 けたの数字は書けません。</strong></p>
+      <p>そこで、1 件ずつ書くのをやめます。<strong>全部の答えを、1 本の線の上の「1 つの場所」で表します。</strong></p>
+      <figure class="fig" id="fig-line">
+        <figcaption><strong>線を選んで、狭めていく</strong><span>国を足してください。選んだ部分が、次の段で全体に広がります。</span></figcaption>
+        <div data-role="stage"></div>
+        <p>最後の部分だけを指す、いちばん短い数はこれです。0 と 1 だけで書いた小数です。</p>
+        <p class="bits-out" data-role="number"></p>
+        <ol data-role="read" aria-live="polite"></ol>
+        <p class="note">説明のため、割合は 50%・30%・20% に固定しています。本物は、1 件ごとに割合が変わります。件数は別に伝えます。</p>
+        <div class="dock" role="group" aria-label="操作">
+          <p class="dock-state" data-role="detail" aria-live="polite"></p>
+          <div class="seg-buttons" data-role="add" role="group" aria-label="国を足す"></div>
+          <div class="seg-buttons"><button type="button" data-role="play">この数だけを渡して、読んでみる</button></div>
+        </div>
+      </figure>
+      <p>当たりやすい国は幅が広いので、選んでも線はあまり狭くなりません。広い場所は、短い数で指せます。だから短く書けるのです。</p>
+    </section>
+
+    <section id="real" class="chapter">
+      <h2>4. 本物の 1,000 件で見る</h2>
+      <p>では、売上 1,000 件を実際に書きます。<strong>ヒント</strong>を足すたびに、予想が当たりやすくなります。</p>
+      <figure class="fig" id="fig-real">
+        <figcaption><strong>どの項目に、どれだけ使ったか</strong><span>ヒントを押して、付けたり外したりしてください。</span></figcaption>
+        <div data-role="bars"></div>
+        <p class="detail">全部付けると、残りの多くは商品名です。商品はでたらめに選んだので、予想できません。</p>
+        <h4>書くほど、予想がうまくなる</h4>
+        <div data-role="stage"></div>
+        <p class="note">このページの中で、ライブラリと同じ計算をしています。ヒントを左から順に足したときの大きさは、C# で動かした結果とすべて同じです。項目どうしの関係がはっきりした練習用のデータなので、よく縮みます。</p>
+        <div class="dock" role="group" aria-label="操作">
+          <p class="total" data-role="total" aria-live="polite"></p>
+          <div class="toggles" data-role="toggles" role="group" aria-label="ヒント"></div>
+        </div>
+      </figure>
+      <figure class="fig" id="fig-record">
+        <figcaption><strong>1 件ずつ見る</strong><span>上の図で付けたヒントを使って書いた、1 件ごとの長さです。つまみで売上を選んでください。</span></figcaption>
+        <table class="bits">
+          <thead><tr><th scope="col">項目</th><th scope="col">中身</th><th scope="col">書いた長さ</th></tr></thead>
+          <tbody data-role="record"></tbody>
+        </table>
+        <div class="dock" role="group" aria-label="操作">
+          <label class="knob"><span>売上</span><input type="range" min="1" max="1000" value="500" data-role="range" /><output data-role="value"></output></label>
+        </div>
+      </figure>
+    </section>
+
+    <section id="quiz" class="chapter">
+      <h2>5. 確かめる</h2>
+      <p>コインを 100 回投げた記録が 3 つあります。<strong>どれがいちばん小さくなるでしょうか。</strong></p>
+      <figure class="fig" id="fig-quiz">
+        <figcaption><strong>いちばん小さくなる記録を選ぶ</strong><span>選ぶと、実際に書いた大きさが出ます。</span></figcaption>
+        <pre class="code"><code data-role="data"></code></pre>
+        <p data-role="verdict" aria-live="polite"></p>
+        <div data-role="bars"></div>
+        <div class="dock" role="group" aria-label="操作">
+          <div class="seg-buttons" role="group" aria-label="記録" data-role="choices"></div>
+        </div>
+      </figure>
+      <p class="big-answer"><b>ContextEncDec の仕事は、予想を当てることです。</b><br />でたらめな並びは、だれにも予想できません。だから、どんな方法でも小さくなりません。</p>
+    </section>
+
+    <nav class="pager" aria-label="前後のページ"><span></span><a href="learning.html">予想は、どう上手になるのか →</a></nav>
+  </main>
+
+  <footer class="guide-foot"><div class="wrap"><a href="index.html">しくみを見る(一覧)へ戻る</a></div></footer>
+  <noscript><p class="wrap">図を動かすには、JavaScript を有効にしてください。文章は、このままで読めます。</p></noscript>
+  <script src="../guide-kit.js"></script>
+  <script src="lesson-kit.js"></script>
+  <script src="codec.js"></script>
+  <script src="sales.js"></script>
+  <script src="why-small.js"></script>
+</body>
+</html>

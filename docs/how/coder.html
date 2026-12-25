@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>計算を 1 歩ずつ見る — ContextEncDec のしくみ</title>
+  <meta name="description" content="レンジ符号化の計算を、本物と同じ数で 1 件ずつ追いかけます。" />
+  <link rel="stylesheet" href="../page-design/tokens.css" />
+  <link rel="stylesheet" href="../guide.css" />
+  <link rel="stylesheet" href="lesson.css" />
+</head>
+<body>
+  <header class="guide-head">
+    <div class="wrap">
+      <p class="crumb"><a href="../index.html">ContextEncDec</a> › <a href="index.html">しくみを見る</a></p>
+      <h1>計算を 1 歩ずつ見る</h1>
+      <p class="lead">「1 つの数で全部を表す」を、本物はどう計算しているのでしょうか。</p>
+      <p><a href="why-small.html#line">前に見た「線を狭める」図</a>を、本物と同じ数で動かします。ここは少し難しいページです。飛ばしても、ほかは読めます。</p>
+      <nav class="toc" aria-label="このページの内容">
+        <a href="#steps">1. 狭めて、広げる</a>
+        <a href="#carry">2. くり上がり</a>
+        <a href="#tail">3. 終わり方</a>
+        <a href="#quiz">4. 確かめる</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section id="steps" class="chapter">
+      <h2>1. 狭くなったら、広げ直す</h2>
+      <p>線を狭め続けると、数がどんどん細かくなります。コンピューターの数には、けた数の限りがあります。</p>
+      <p>そこで、<strong>もう変わらない上のけたを、先に外へ出します。</strong>空いた分だけ、線を広げ直します。</p>
+      <figure class="fig" id="fig-steps">
+        <figcaption><strong>60 件の国を書く</strong><span>つまみで、何件目まで書いたかを変えてください。</span></figcaption>
+        <h4>今の 1 件: 線のどこを選んだか</h4>
+        <div data-role="stage"></div>
+        <h4>残っている幅</h4>
+        <div data-role="room"></div>
+        <h4>外へ出したバイト</h4>
+        <div class="bytes" data-role="bytes"></div>
+        <p class="detail" data-role="detail" aria-live="polite"></p>
+        <details><summary>計算の中の数を見る</summary><table class="bits"><tbody data-role="numbers"></tbody></table></details>
+        <p class="note">幅は 64 けたの 2 進数で持ちます。残りが 32 けたを切ると、4 バイトを出して広げます。</p>
+        <div class="dock" role="group" aria-label="操作">
+          <label class="knob"><span>書いた件数</span><input type="range" min="0" max="60" value="1" data-role="range" /><output data-role="value"></output></label>
+          <div class="seg-buttons"><button type="button" data-role="play">1 件進む</button></div>
+        </div>
+      </figure>
+      <p>4 バイト出すまでに、何件も入っています。1 件が 1 けた(1 ビット)より短くても、困りません。</p>
+    </section>
+
+    <section id="carry" class="chapter">
+      <h2>2. 出した後に、くり上がったら？</h2>
+      <p>199 に 1 を足すと 200 です。下のけたのくり上がりが、上まで届きます。もう外へ出したけたが変わると、困ります。</p>
+      <p>そこで、<strong>変わるかもしれないけたは、手元に残します。</strong></p>
+      <figure class="fig" id="fig-carry">
+        <figcaption><strong>待っているけたと、くり上がり</strong><span>足す数を変えてください。わかりやすいように、ふつうの 10 進数で見せます。</span></figcaption>
+        <div data-role="stage"></div>
+        <p class="detail" data-role="detail" aria-live="polite"></p>
+        <div class="dock" role="group" aria-label="操作">
+          <label class="knob"><span>足す数</span><input type="range" min="0" max="40" value="5" data-role="range" /><output data-role="value"></output></label>
+        </div>
+      </figure>
+      <p>9 が続く間は、まだ変わるかもしれないので待ちます。くり上がるか、9 でない数が来たら、まとめて出します。<strong>一度出したバイトは、書き直しません。</strong>だから、ファイルや通信へ順に流せます。</p>
+    </section>
+
+    <section id="tail" class="chapter">
+      <h2>3. 最後は、いちばん短い数を選ぶ</h2>
+      <p>書き終わったら、残っている幅の中から、いちばん短く書ける数を 1 つ選びます。</p>
+      <figure class="fig" id="fig-tail">
+        <figcaption><strong>最後に書くバイト数</strong><span>残っている幅を変えてください。</span></figcaption>
+        <div class="pair" data-role="rows"></div>
+        <p class="detail" data-role="detail" aria-live="polite"></p>
+        <p class="note">数は 16 進数です。2 文字が 1 バイトです。</p>
+        <div class="dock" role="group" aria-label="操作">
+          <label class="knob"><span>残っている幅</span><input type="range" min="32" max="63" value="40" data-role="range" /><output data-role="value"></output></label>
+        </div>
+      </figure>
+      <p>幅が広いほど、短い数で指せます。最後は 1〜5 バイトで済みます。読む側も同じ幅を持っているので、<strong>どこで終わるかも分かります。</strong></p>
+    </section>
+
+    <section id="quiz" class="chapter">
+      <h2>4. 確かめる</h2>
+      <p>「はい・いいえ」が 1,000 件あり、<strong>全部が「はい」でした。何バイトになるでしょうか。</strong>1 件 1 ビットなら 125 バイトです。</p>
+      <figure class="fig" id="fig-quiz">
+        <figcaption><strong>1,000 件の「はい」</strong><span>選ぶと、実際に書いた大きさが出ます。</span></figcaption>
+        <p data-role="verdict" aria-live="polite"></p>
+        <div data-role="bars"></div>
+        <div class="dock" role="group" aria-label="操作">
+          <div class="seg-buttons" role="group" aria-label="答え" data-role="choices"></div>
+        </div>
+      </figure>
+      <p class="big-answer"><b>1 件を 1 ビットより短く書けるのが、この方法の強みです。</b><br />1 件ずつ区切って書く方法では、どんなに短くても 1 件 1 ビットかかります。</p>
+    </section>
+
+    <nav class="pager" aria-label="前後のページ"><a href="learning.html">← 予想は、どう上手になるのか</a><a href="hints.html">ヒントの選び方 →</a></nav>
+  </main>
+
+  <footer class="guide-foot"><div class="wrap"><a href="index.html">しくみを見る(一覧)へ戻る</a></div></footer>
+  <noscript><p class="wrap">図を動かすには、JavaScript を有効にしてください。文章は、このままで読めます。</p></noscript>
+  <script src="../guide-kit.js"></script>
+  <script src="lesson-kit.js"></script>
+  <script src="codec.js"></script>
+  <script src="sales.js"></script>
+  <script src="coder.js"></script>
+</body>
+</html>
