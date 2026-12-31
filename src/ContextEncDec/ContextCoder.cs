@@ -113,10 +113,16 @@ public static class ContextCoder
             else if (!type.IsValueType && !type.IsAbstract)
             {
                 Blank = Create();
-                // 1 回目は準備の分も確保するので、2 回目を測る。
-                long before = GC.GetAllocatedBytesForCurrentThread();
-                GC.KeepAlive(Create());
-                Bytes = (int)(GC.GetAllocatedBytesForCurrentThread() - before);
+                // 1 回目は準備の分も確保する。2 回目以降にも、ランタイム内部の確保が混ざることがあるので、
+                // 何回か測って一番小さい値を使う。
+                long smallest = long.MaxValue;
+                for (int i = 0; i < 3; i++)
+                {
+                    long before = GC.GetAllocatedBytesForCurrentThread();
+                    GC.KeepAlive(Create());
+                    smallest = Math.Min(smallest, GC.GetAllocatedBytesForCurrentThread() - before);
+                }
+                Bytes = (int)smallest;
             }
         }
 
