@@ -33,15 +33,6 @@ jobs:
             10.0.x
             11.0.x
 
-      # ApexPack 1.0.1 は nuget.org にないので、ApexPack のリリースから取り込む。
-      - name: ApexPack のパッケージを取り込む
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release download v1.0.1 -R AloneCraft/ApexPack --pattern '*.nupkg' --dir "$RUNNER_TEMP/apexpack"
-          dotnet nuget add source "$RUNNER_TEMP/apexpack" --name ApexPack
-
       - name: 本体の試験
         run: dotnet test tests/ContextEncDec.Tests -c Release -- RunConfiguration.TreatNoTestsAsError=true
 

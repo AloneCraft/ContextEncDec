@@ -80,15 +80,6 @@ jobs:
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::版が読めません: $version"; exit 1; }
           echo "value=$version" >> "$GITHUB_OUTPUT"
 
-      # ApexPack 1.0.1 は nuget.org にないので、ApexPack のリリースから取り込む。
-      - name: ApexPack のパッケージを取り込む
-        if: steps.changes.outputs.publish == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release download v1.0.1 -R AloneCraft/ApexPack --pattern '*.nupkg' --dir "$RUNNER_TEMP/apexpack"
-          dotnet nuget add source "$RUNNER_TEMP/apexpack" --name ApexPack
-
       # 自動で起動したときは、同じコミットの「自動テスト」が合格している。
       - name: 試験
         if: steps.changes.outputs.publish == 'true' && github.event_name == 'workflow_dispatch'
@@ -121,13 +112,12 @@ jobs:
         with:
           user: ${{ secrets.NUGET_USER }}
 
-      # ContextEncDec.ApexPack は、依存する ApexPack.Core が nuget.org にないので送らない。
       - name: nuget.org へ送る
         if: steps.changes.outputs.publish == 'true'
         env:
           NUGET_API_KEY: ${{ steps.nuget.outputs.NUGET_API_KEY }}
         run: |
-          for name in ContextEncDec ContextEncDec.MemoryPack; do
+          for name in ContextEncDec ContextEncDec.MemoryPack ContextEncDec.ApexPack; do
             dotnet nuget push packages/$name.[0-9]*.nupkg --api-key "$NUGET_API_KEY" --skip-duplicate \
               --source https://api.nuget.org/v3/index.json
           done

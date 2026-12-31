@@ -4,7 +4,7 @@
 はじめて読む人は、先に [やさしい説明書](Guide.md) を読むとよい。仕組みと決まりごとは [仕様書](Specification.md) にある。
 
 > **状態**: 段階 3(仕様書 16 章)まで実装した。この文書の機能は、すべて使える。
-> パッケージ(0.x の版)は [nuget.org](https://www.nuget.org/packages/ContextEncDec) にある。`ContextEncDec.ApexPack` だけは [GitHub のリリース](https://github.com/AloneCraft/ContextEncDec/releases/latest)で配っている。入れ方は [README](https://github.com/AloneCraft/ContextEncDec#自分のプロジェクトで使う)。ApexPack 1.0.1 も nuget.org にないので、[ApexPack のリリース](https://github.com/AloneCraft/ApexPack/releases/tag/v1.0.1)のパッケージが要る。
+> パッケージ(0.x の版)は [nuget.org](https://www.nuget.org/packages/ContextEncDec) にある。
 > **[確認済み]** の付いた章のコードは、試験(`tests/ContextEncDec.Hosts.Tests/Usage`)の中に同じものがあり、.NET 9、10、11 でビルドして動かしている。
 
 ## 1. 文脈とは

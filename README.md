@@ -36,14 +36,14 @@ dotnet add package ContextEncDec
 
 MemoryPack と使うときは、代わりに `ContextEncDec.MemoryPack` を足します(本体も一緒に入ります)。
 
-`ContextEncDec.ApexPack` は、必要な ApexPack.Core が nuget.org にないので、nuget.org には出していません。[最新のリリース](https://github.com/AloneCraft/ContextEncDec/releases/latest)と [ApexPack 1.0.1 のリリース](https://github.com/AloneCraft/ApexPack/releases/tag/v1.0.1)の `.nupkg` を 1 つのフォルダーに保存して、置き場として登録します。
-
-```powershell
-dotnet nuget add source <保存したフォルダー> --name ContextEncDec
-```
+ApexPack と使うときは、`ContextEncDec.ApexPack` を足します(本体と `ApexPack.Core` も一緒に入ります)。`[Packable]` を使うには、`ApexPack.Generator` も足します。
 
 ```powershell
 dotnet add package ContextEncDec.ApexPack
+```
+
+```powershell
+dotnet add package ApexPack.Generator
 ```
 
 0.x の版なので、使い方や保存の形が変わることがあります。ライセンスは、まだ決めていません。
@@ -56,8 +56,6 @@ dotnet add package ContextEncDec.ApexPack
 | MemoryPack・ApexPack につなぐ試験 | `dotnet test tests/ContextEncDec.Hosts.Tests -c Release` |
 | 見本がページの出力どおりに動くか確かめる | `./tools/Test-Examples.ps1` |
 | 製品ページを `docs/_site` に組み立てる(docfx 2.81.0 が必要) | `./tools/Build-Pages.ps1` |
-
-ApexPack 1.0.1 は nuget.org にありません。ApexPack につなぐ試験の前に、[ApexPack の配布ページ](https://github.com/AloneCraft/ApexPack/releases/tag/v1.0.1)のパッケージを取り込み、`dotnet nuget add source` で置き場を登録してください。
 
 `main` へ push して自動テストが合格し、最新のタグから `src` が変わっていると、次の版のパッケージ(GitHub と nuget.org)とリリースが自動で作られます。説明書や試験だけの変更では、版は出ません。版の最後の番号が 1 つ上がります。大きい番号を上げるときは、`src/Directory.Build.props` の `Version` を書き換えます。
 
