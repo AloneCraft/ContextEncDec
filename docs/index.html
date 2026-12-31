@@ -79,15 +79,14 @@
 
     <section class="chapter" id="install">
       <h2>自分のプロジェクトで使う</h2>
-      <p>パッケージ(版 0.1.0)は <a href="https://github.com/AloneCraft/ContextEncDec/releases/tag/v0.1.0">GitHub のリリース</a>で配っています。nuget.org には、まだ出していません。<code>.nupkg</code> を 1 つのフォルダーに保存して、置き場として登録します。</p>
-      <pre class="code"><code>dotnet nuget add source &lt;保存したフォルダー&gt; --name ContextEncDec
-dotnet add package ContextEncDec.MemoryPack --version 0.1.0</code></pre>
+      <p>パッケージ(版 0.1.0)は <a href="https://www.nuget.org/packages/ContextEncDec">nuget.org</a> から入れられます。</p>
+      <pre class="code"><code>dotnet add package ContextEncDec.MemoryPack --version 0.1.0</code></pre>
       <table class="pairs">
         <thead><tr><th scope="col">一緒に使うもの</th><th scope="col">足すパッケージ</th></tr></thead>
         <tbody>
           <tr><td>Stream(ファイルや通信)</td><td><code>ContextEncDec</code></td></tr>
           <tr><td>MemoryPack 1.22.0</td><td><code>ContextEncDec<wbr />.MemoryPack</code></td></tr>
-          <tr><td>ApexPack 1.0.1</td><td><code>ContextEncDec<wbr />.ApexPack</code>。<a href="https://github.com/AloneCraft/ApexPack/releases/tag/v1.0.1">ApexPack 1.0.1 のパッケージ</a>も同じフォルダーに保存します</td></tr>
+          <tr><td>ApexPack 1.0.1</td><td><code>ContextEncDec<wbr />.ApexPack</code>。<a href="https://github.com/AloneCraft/ApexPack/releases/tag/v1.0.1">ApexPack 1.0.1 のパッケージ</a>と <a href="https://github.com/AloneCraft/ContextEncDec/releases/tag/v0.1.0">ContextEncDec のリリース</a>の <code>.nupkg</code> を 1 つのフォルダーに保存し、<code>dotnet nuget add source</code> で登録します</td></tr>
         </tbody>
       </table>
       <p>書き方は、<a href="text/Usage.html">使い方</a>にあります。</p>

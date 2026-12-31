@@ -28,17 +28,23 @@ ContextEncDec : 500 バイト
 
 ## 自分のプロジェクトで使う
 
-パッケージは [v0.1.0 のリリース](https://github.com/AloneCraft/ContextEncDec/releases/tag/v0.1.0)で配っています。nuget.org には、まだ出していません。`.nupkg` を 1 つのフォルダーに保存して、置き場として登録します。
+[nuget.org](https://www.nuget.org/packages/ContextEncDec) から入れられます。
+
+```powershell
+dotnet add package ContextEncDec --version 0.1.0
+```
+
+MemoryPack と使うときは、代わりに `ContextEncDec.MemoryPack` を足します(本体も一緒に入ります)。
+
+`ContextEncDec.ApexPack` は、必要な ApexPack.Core が nuget.org にないので、nuget.org には出していません。[v0.1.0 のリリース](https://github.com/AloneCraft/ContextEncDec/releases/tag/v0.1.0)と [ApexPack 1.0.1 のリリース](https://github.com/AloneCraft/ApexPack/releases/tag/v1.0.1)の `.nupkg` を 1 つのフォルダーに保存して、置き場として登録します。
 
 ```powershell
 dotnet nuget add source <保存したフォルダー> --name ContextEncDec
 ```
 
 ```powershell
-dotnet add package ContextEncDec --version 0.1.0
+dotnet add package ContextEncDec.ApexPack --version 0.1.0
 ```
-
-MemoryPack と使うときは `ContextEncDec.MemoryPack`、ApexPack と使うときは `ContextEncDec.ApexPack` を足します。ApexPack の場合は、[ApexPack 1.0.1 のパッケージ](https://github.com/AloneCraft/ApexPack/releases/tag/v1.0.1)も同じフォルダーに保存してください。
 
 0.x の版なので、使い方や保存の形が変わることがあります。ライセンスは、まだ決めていません。
 
