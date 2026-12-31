@@ -1,0 +1,17 @@
+<Project>
+
+  <!-- 配るパッケージに共通の情報。版を上げるときは、ここと説明書の版をそろえる。 -->
+  <PropertyGroup>
+    <Version>0.1.0</Version>
+    <Authors>AloneCraft</Authors>
+    <PackageProjectUrl>https://alonecraft.com/ContextEncDec/</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/AloneCraft/ContextEncDec</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageReadmeFile>PACKAGE.md</PackageReadmeFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)PACKAGE.md" Pack="true" PackagePath="\" Visible="false" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,53 @@
+name: 自動テスト
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: 試験 (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: |
+            9.0.x
+            10.0.x
+            11.0.x
+
+      # ApexPack 1.0.1 は nuget.org にないので、ApexPack のリリースから取り込む。
+      - name: ApexPack のパッケージを取り込む
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v1.0.1 -R AloneCraft/ApexPack --pattern '*.nupkg' --dir "$RUNNER_TEMP/apexpack"
+          dotnet nuget add source "$RUNNER_TEMP/apexpack" --name ApexPack
+
+      - name: 本体の試験
+        run: dotnet test tests/ContextEncDec.Tests -c Release -- RunConfiguration.TreatNoTestsAsError=true
+
+      - name: MemoryPack・ApexPack につなぐ試験
+        run: dotnet test tests/ContextEncDec.Hosts.Tests -c Release -- RunConfiguration.TreatNoTestsAsError=true
+
+      - name: 見本の出力を確かめる
+        shell: pwsh
+        run: ./tools/Test-Examples.ps1
