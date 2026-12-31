@@ -1,6 +1,7 @@
 name: パッケージを公開する
 
-# main への push で「自動テスト」が合格するたびに、新しい版を作って公開する。手で起動することもできる。
+# main への push で「自動テスト」が合格し、最新のタグから src が変わっていれば、新しい版を作って公開する。
+# 手で起動したときは、src が変わっていなくても公開する。
 # 版は、src/Directory.Build.props の Version が最新のタグより大きければその値、そうでなければ最新のタグの次の番号。
 # 公開ページ(alonecraft.com/ContextEncDec/)は、AloneCraft.github.io の側が main の変更を見つけて作り直す。
 on:
@@ -36,7 +37,24 @@ jobs:
           ref: ${{ env.SHA }}
           fetch-depth: 0
           persist-credentials: false
+      # 前回の push ではなく最新のタグと比べるので、公開に失敗した変更も次の回に含まれる。
+      - name: 公開するか決める
+        id: changes
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          latest=$(git tag --list 'v*.*.*' | sort -V | tail -n 1)
+          publish=true
+          # このコミットにタグがあるときは、やり直しなので公開を続ける。
+          if [[ "$EVENT" != workflow_dispatch && -n "$latest" && -z "$(git tag --points-at HEAD --list 'v*.*.*')" ]] &&
+             git diff --quiet "$latest" HEAD -- src; then
+            publish=false
+            echo "::notice::$latest から src が変わっていないので、公開しません。"
+          fi
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+
       - uses: actions/setup-dotnet@v5
+        if: steps.changes.outputs.publish == 'true'
         with:
           dotnet-version: |
             9.0.x
@@ -45,6 +63,7 @@ jobs:
 
       - name: 版を決める
         id: version
+        if: steps.changes.outputs.publish == 'true'
         run: |
           # このコミットに版のタグがあれば、やり直しなので同じ版を使う。
           version=$(git tag --points-at HEAD --list 'v*.*.*' | sort -V | tail -n 1)
@@ -63,6 +82,7 @@ jobs:
 
       # ApexPack 1.0.1 は nuget.org にないので、ApexPack のリリースから取り込む。
       - name: ApexPack のパッケージを取り込む
+        if: steps.changes.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -71,12 +91,13 @@ jobs:
 
       # 自動で起動したときは、同じコミットの「自動テスト」が合格している。
       - name: 試験
-        if: github.event_name == 'workflow_dispatch'
+        if: steps.changes.outputs.publish == 'true' && github.event_name == 'workflow_dispatch'
         run: |
           dotnet test tests/ContextEncDec.Tests -c Release
           dotnet test tests/ContextEncDec.Hosts.Tests -c Release
 
       - name: パッケージを作る
+        if: steps.changes.outputs.publish == 'true'
         env:
           VERSION: ${{ steps.version.outputs.value }}
         run: |
@@ -86,6 +107,7 @@ jobs:
           (cd packages && zip -q "ContextEncDec-$VERSION.zip" *.nupkg)
 
       - name: GitHub のパッケージ欄へ送る
+        if: steps.changes.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: >-
@@ -94,12 +116,14 @@ jobs:
 
       - name: nuget.org にログインする
         id: nuget
+        if: steps.changes.outputs.publish == 'true'
         uses: NuGet/login@v1
         with:
           user: ${{ secrets.NUGET_USER }}
 
       # ContextEncDec.ApexPack は、依存する ApexPack.Core が nuget.org にないので送らない。
       - name: nuget.org へ送る
+        if: steps.changes.outputs.publish == 'true'
         env:
           NUGET_API_KEY: ${{ steps.nuget.outputs.NUGET_API_KEY }}
         run: |
@@ -109,6 +133,7 @@ jobs:
           done
 
       - name: GitHub のリリースを作る
+        if: steps.changes.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}

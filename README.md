@@ -59,6 +59,6 @@ dotnet add package ContextEncDec.ApexPack
 
 ApexPack 1.0.1 は nuget.org にありません。ApexPack につなぐ試験の前に、[ApexPack の配布ページ](https://github.com/AloneCraft/ApexPack/releases/tag/v1.0.1)のパッケージを取り込み、`dotnet nuget add source` で置き場を登録してください。
 
-`main` へ push して自動テストが合格すると、次の版のパッケージ(GitHub と nuget.org)とリリースが自動で作られます。版の最後の番号が 1 つ上がります。大きい番号を上げるときは、`src/Directory.Build.props` の `Version` を書き換えます。
+`main` へ push して自動テストが合格し、最新のタグから `src` が変わっていると、次の版のパッケージ(GitHub と nuget.org)とリリースが自動で作られます。説明書や試験だけの変更では、版は出ません。版の最後の番号が 1 つ上がります。大きい番号を上げるときは、`src/Directory.Build.props` の `Version` を書き換えます。
 
 `prototype` は、設計を決めるために使った試作です。製品には含みません。
