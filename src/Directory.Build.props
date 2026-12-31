@@ -1,6 +1,6 @@
 <Project>
 
-  <!-- 配るパッケージに共通の情報。版を上げるときは、ここと説明書の版をそろえる。 -->
+  <!-- 配るパッケージに共通の情報。Version は版の下限。自動の公開は、最新のタグより大きければこの値、そうでなければ最新のタグの次の番号を使う。 -->
   <PropertyGroup>
     <Version>0.1.0</Version>
     <Authors>AloneCraft</Authors>

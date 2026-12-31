@@ -51,3 +51,25 @@ jobs:
       - name: 見本の出力を確かめる
         shell: pwsh
         run: ./tools/Test-Examples.ps1
+
+  # 公開ページは AloneCraft.github.io の側で作る。そこで失敗しないように、ここでも組み立てて確かめる。
+  pages:
+    name: 公開ページの組み立て
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: |
+            9.0.x
+            10.0.x
+            11.0.x
+      - name: docfx で組み立てる
+        shell: pwsh
+        run: |
+          dotnet tool install docfx --version 2.81.0 --tool-path "$env:RUNNER_TEMP/docfx"
+          ./tools/Build-Pages.ps1 -DocfxPath "$env:RUNNER_TEMP/docfx/docfx"
+          if (!(Test-Path docs/_site/index.html)) { throw 'docs/_site/index.html がありません。' }

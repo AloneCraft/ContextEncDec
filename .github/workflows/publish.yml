@@ -1,24 +1,40 @@
 name: パッケージを公開する
 
-# 版は src/Directory.Build.props の Version。GitHub の画面か `gh workflow run publish.yml` で、手で起動する。
+# main への push で「自動テスト」が合格するたびに、新しい版を作って公開する。手で起動することもできる。
+# 版は、src/Directory.Build.props の Version が最新のタグより大きければその値、そうでなければ最新のタグの次の番号。
+# 公開ページ(alonecraft.com/ContextEncDec/)は、AloneCraft.github.io の側が main の変更を見つけて作り直す。
 on:
+  workflow_run:
+    workflows: [自動テスト]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
 jobs:
   publish:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    if: github.ref == 'refs/heads/main'
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     permissions:
-      contents: read
+      contents: write   # リリースとタグを作る
       id-token: write   # nuget.org の Trusted Publishing で使う
       packages: write   # GitHub の「パッケージ」欄へ送る
+    env:
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
       - uses: actions/checkout@v6
         with:
+          ref: ${{ env.SHA }}
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-dotnet@v5
         with:
@@ -26,6 +42,24 @@ jobs:
             9.0.x
             10.0.x
             11.0.x
+
+      - name: 版を決める
+        id: version
+        run: |
+          # このコミットに版のタグがあれば、やり直しなので同じ版を使う。
+          version=$(git tag --points-at HEAD --list 'v*.*.*' | sort -V | tail -n 1)
+          version=${version#v}
+          if [[ -z "$version" ]]; then
+            base=$(sed -n 's|.*<Version>\(.*\)</Version>.*|\1|p' src/Directory.Build.props)
+            latest=$(git tag --list 'v*.*.*' | sed 's/^v//' | sort -V | tail -n 1)
+            if [[ -z "$latest" || ( "$base" != "$latest" && "$(printf '%s\n%s\n' "$latest" "$base" | sort -V | tail -n 1)" == "$base" ) ]]; then
+              version=$base
+            else
+              version="${latest%.*}.$(( ${latest##*.} + 1 ))"
+            fi
+          fi
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::版が読めません: $version"; exit 1; }
+          echo "value=$version" >> "$GITHUB_OUTPUT"
 
       # ApexPack 1.0.1 は nuget.org にないので、ApexPack のリリースから取り込む。
       - name: ApexPack のパッケージを取り込む
@@ -35,16 +69,21 @@ jobs:
           gh release download v1.0.1 -R AloneCraft/ApexPack --pattern '*.nupkg' --dir "$RUNNER_TEMP/apexpack"
           dotnet nuget add source "$RUNNER_TEMP/apexpack" --name ApexPack
 
+      # 自動で起動したときは、同じコミットの「自動テスト」が合格している。
       - name: 試験
+        if: github.event_name == 'workflow_dispatch'
         run: |
           dotnet test tests/ContextEncDec.Tests -c Release
           dotnet test tests/ContextEncDec.Hosts.Tests -c Release
 
       - name: パッケージを作る
+        env:
+          VERSION: ${{ steps.version.outputs.value }}
         run: |
           for name in ContextEncDec ContextEncDec.MemoryPack ContextEncDec.ApexPack; do
-            dotnet pack "src/$name/$name.csproj" -c Release -o packages
+            dotnet pack "src/$name/$name.csproj" -c Release -o packages -p:Version="$VERSION"
           done
+          (cd packages && zip -q "ContextEncDec-$VERSION.zip" *.nupkg)
 
       - name: GitHub のパッケージ欄へ送る
         env:
@@ -68,3 +107,15 @@ jobs:
             dotnet nuget push packages/$name.[0-9]*.nupkg --api-key "$NUGET_API_KEY" --skip-duplicate \
               --source https://api.nuget.org/v3/index.json
           done
+
+      - name: GitHub のリリースを作る
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            gh release upload "v$VERSION" packages/*.nupkg packages/*.zip --clobber
+          else
+            gh release create "v$VERSION" packages/*.nupkg packages/*.zip --target "$SHA" --title "v$VERSION" --generate-notes
+          fi
