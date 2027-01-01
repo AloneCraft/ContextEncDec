@@ -46,7 +46,7 @@ dotnet add package ContextEncDec.ApexPack
 dotnet add package ApexPack.Generator
 ```
 
-0.x の版なので、使い方や保存の形が変わることがあります。ライセンスは、まだ決めていません。
+0.x の版なので、使い方や保存の形が変わることがあります。ライセンスは [MIT](LICENSE) です。
 
 ## 開発する
 

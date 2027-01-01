@@ -4,6 +4,8 @@
   <PropertyGroup>
     <Version>0.1.0</Version>
     <Authors>AloneCraft</Authors>
+    <Copyright>Copyright (c) 2026 AloneCraft</Copyright>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://alonecraft.com/ContextEncDec/</PackageProjectUrl>
     <RepositoryUrl>https://github.com/AloneCraft/ContextEncDec</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
