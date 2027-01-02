@@ -6,7 +6,7 @@ public enum ContentKind { Text, Table, Binary, Code }
 /// <summary>区切りの縮め方。</summary>
 public enum Method { Stored, Text, Table, Binary, Code }
 
-/// <summary>書庫の中の 1 ファイル。中身は、一覧の順にすべてつなげた列の中にある。</summary>
+/// <summary>書庫の中の 1 ファイルか、空のフォルダー(名前の最後が「/」)。中身は、一覧の順にすべてつなげた列の中にある。</summary>
 public sealed record Entry(string Path, long Size, long Modified, uint Checksum);
 
 /// <summary>中身の 1 区切り。ほかの区切りがなくても展開できる。</summary>
@@ -56,8 +56,8 @@ internal sealed class BlockContext : ContextModel<Block>
     {
         bool read = TC.IsDecoding;
         int method = _method.Code(ref c, read ? 0 : (int)v.Method);
-        int size = (int)Within(ref c, _size.Code(ref c, read ? 0 : (ulong)v.Size, 0), Archive.BlockBytes);
-        int packed = (int)Within(ref c, _size.Code(ref c, read ? 0 : (ulong)v.Packed, 1), Archive.BlockBytes);
+        int size = (int)Within(ref c, _size.Code(ref c, read ? 0 : (ulong)v.Size, 0), (ulong)Archive.BlockBytes);
+        int packed = (int)Within(ref c, _size.Code(ref c, read ? 0 : (ulong)v.Packed, 1), (ulong)Archive.BlockBytes);
         return read ? new Block((Method)method, size, packed) : v;
     }
 }
@@ -66,6 +66,9 @@ internal sealed class IndexContext : ContextModel<Index>
 {
     private readonly ListContext<Entry> _entries;
     private readonly ListContext<Block> _blocks;
+
+    /// <summary>ファイルが多い書庫の一覧も読めるようにする。</summary>
+    public override ContextLimits Limits => new(2L << 30, 0);
 
     public IndexContext()
     {

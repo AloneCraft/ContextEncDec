@@ -6,8 +6,8 @@ try
     var clock = Stopwatch.StartNew();
     switch (args)
     {
-        case ["pack", var target, var source]:
-            Archive.Pack(target, source);
+        case ["pack", var target, .. { Length: > 0 } sources]:
+            foreach (string link in Archive.Pack(target, sources)) Console.Error.WriteLine($"リンクなので入れませんでした: {link}");
             Console.WriteLine($"{new FileInfo(target).Length:N0} バイト、{clock.Elapsed.TotalSeconds:F2} 秒");
             return 0;
         case ["list", var archive]:
@@ -20,11 +20,11 @@ try
             Console.WriteLine($"取り出しました。{clock.Elapsed.TotalSeconds:F2} 秒");
             return 0;
         case ["unpack", var archive, var folder, var only]:
-            Archive.Unpack(archive, folder, only);
+            Archive.Unpack(archive, folder, e => FolderView.Contains([only], e.Path));
             Console.WriteLine($"取り出しました。{clock.Elapsed.TotalSeconds:F2} 秒");
             return 0;
         default:
-            Console.Error.WriteLine("使い方: archiver pack <書庫> <ファイルかフォルダー> | list <書庫> | unpack <書庫> <フォルダー> [取り出す 1 ファイル]");
+            Console.Error.WriteLine("使い方: ced pack <書庫> <ファイルかフォルダー>... | list <書庫> | unpack <書庫> <フォルダー> [取り出すファイルか、フォルダー/]");
             return 2;
     }
 }

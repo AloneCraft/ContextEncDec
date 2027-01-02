@@ -32,10 +32,14 @@ internal sealed class LzContext : ContextModel<byte[]>
     private readonly Tuning _tuning;
     private readonly IntModel _length;
     private readonly FlagModel _bits;
+    private readonly Action<int>? _advance;
     private Parser? _shadow;                                     // 見積もり用の表だけを動かすとき
 
-    public LzContext(Tuning tuning)
+    /// <param name="tuning">手がかりの選び方。</param>
+    /// <param name="advance">書く側で、進んだバイト数を受け取る。</param>
+    public LzContext(Tuning tuning, Action<int>? advance = null)
     {
+        _advance = advance;
         _tuning = tuning;
         _length = Integer();
         _bits = Flag(FlagCount(tuning));
@@ -50,7 +54,7 @@ internal sealed class LzContext : ContextModel<byte[]>
         c.ReserveBytes((long)size);
         int length = (int)size;
         byte[] data = TC.IsDecoding ? GC.AllocateUninitializedArray<byte>(length) : v;
-        var parser = TC.IsDecoding ? null : new Parser(data, _tuning, this);
+        var parser = TC.IsDecoding ? null : new Parser(data, _tuning, this, _advance);
 
         var s = new LzState();
         for (int at = 0; at < length;) at += Token(ref c, data, at, ref s, TC.IsDecoding ? default : parser!.Next());

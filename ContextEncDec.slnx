@@ -1,4 +1,10 @@
 <Solution>
+  <Folder Name="/apps/Archiver/">
+    <Project Path="apps/Archiver/Cli/Archiver.Cli.csproj" />
+    <Project Path="apps/Archiver/Core/Archiver.Core.csproj" />
+    <Project Path="apps/Archiver/Tests/Archiver.Tests.csproj" />
+    <Project Path="apps/Archiver/Windows/Archiver.Windows.csproj" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="src/ContextEncDec/ContextEncDec.csproj" />
     <Project Path="src/ContextEncDec.ApexPack/ContextEncDec.ApexPack.csproj" />

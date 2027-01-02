@@ -28,6 +28,7 @@ internal sealed class Parser
     private readonly ushort[] _zero;
     private readonly byte[] _seen;
     private readonly MatchFinder _finder;
+    private readonly Action<int>? _advance;
     private readonly Node[] _nodes = new Node[Window + 2 * MatchFinder.MaxLength + 8];
     private readonly (int Length, int Distance)[] _found = new (int, int)[MatchFinder.MaxLength + 2];
     private readonly List<Token> _tokens = [];
@@ -37,8 +38,9 @@ internal sealed class Parser
     private readonly int[] _matchLength = new int[Layout.Places * 272], _repLength = new int[Layout.Places * 272];
     private readonly int[] _slot = new int[4 * 64], _near = new int[4 * 128], _align = new int[16];
 
-    public Parser(byte[] data, Tuning tuning, LzContext model)
+    public Parser(byte[] data, Tuning tuning, LzContext model, Action<int>? advance)
     {
+        _advance = advance;
         (_data, _tuning, _model) = (data, tuning, model);
         _zero = new ushort[LzContext.FlagCount(tuning)];
         _seen = new byte[_zero.Length];
@@ -227,7 +229,9 @@ internal sealed class Parser
         }
         _tokens.Reverse(first, _tokens.Count - first);
         if (last.Length > 0) { _tokens.Add(last); _finder.Skip(last.Length - 1); }
+        int before = _at;
         foreach (var token in _tokens) { _model.Learn(this, _data, _at, ref _state, token); _at += token.Length; }
+        _advance?.Invoke(_at - before);
     }
 
     private void Extend(ref int reach, int to) { while (reach < to) _nodes[++reach].Cost = Infinite; }
