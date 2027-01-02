@@ -242,4 +242,43 @@ public class FilterTests
             Assert.Equal(data, Filters.JoinColumns(Filters.SplitColumns(data)));
         }
     }
+
+    [Fact]
+    public void 先回りして探しても同じ結果になる()
+    {
+        var random = new Random(3);
+        var data = new byte[200_000];
+        for (int i = 0; i < data.Length; i++) data[i] = i > 5000 && random.Next(40) > 0 ? data[i - 1 - random.Next(3) * 700] : (byte)random.Next(20);
+        foreach (int size in new[] { 0, 1, 5, 8192, 8193, data.Length })
+        {
+            byte[] one = ContextCoder.Encode(data[..size], new LzContext(new(3, 2))), two = ContextCoder.Encode(data[..size], new LzContext(new(3, 2), null, ahead: true));
+            Assert.Equal(one, two);
+            Assert.Equal(data[..size], ContextCoder.Decode(two, new LzContext(new(3, 2))));
+        }
+        // 途中でやめても、探すスレッドを待って止まらない。
+        Assert.Throws<OperationCanceledException>(() => ContextCoder.Encode(data, new LzContext(new(3, 2), _ => throw new OperationCanceledException(), ahead: true)));
+    }
+
+    [Fact]
+    public void 実行ファイルの種類を見分ける()
+    {
+        byte[] own = File.ReadAllBytes(typeof(Archive).Assembly.Location);                 // 中間言語だけ
+        Assert.Equal(ContentKind.Binary, Archive.Detect(own.AsSpan(0, Math.Min(own.Length, 65536))));
+        if (System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture == System.Runtime.InteropServices.Architecture.X64)
+        {
+            foreach (string path in new[] { typeof(object).Assembly.Location, Environment.ProcessPath! })
+            {
+                byte[] file = File.ReadAllBytes(path);
+                Assert.Equal(ContentKind.Code, Archive.Detect(file.AsSpan(0, Math.Min(file.Length, 65536))));
+            }
+        }
+        // どこで切れていても、壊れていても、例外にはならない。
+        var random = new Random(9);
+        for (int i = 0; i < 3000; i++)
+        {
+            byte[] bad = own[..random.Next(1024)];
+            for (int k = 0; k < 3 && bad.Length > 2; k++) bad[random.Next(2, bad.Length)] = (byte)random.Next(256);
+            Machine.IsX86(bad);
+        }
+    }
 }

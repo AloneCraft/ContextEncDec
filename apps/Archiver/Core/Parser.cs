@@ -7,9 +7,11 @@ namespace ContextEncDec.Archiver;
 /// 書く側だけの仕事。どこを文字で、どこを並びで書くと一番短いかを、今の出やすさから見積もって選ぶ。
 /// 選び方を変えても、読む側は変わらない。
 /// </summary>
-internal sealed class Parser
+internal sealed class Parser : IDisposable
 {
-    private const int Window = 4096, Enough = 160, Depth = 96, Infinite = int.MaxValue / 2;
+    private const int Window = 4096, Enough = 160, Depth = 48, Infinite = int.MaxValue / 2;
+    private const int Refresh = 1024;             // 見積もりの表を作り直す間隔(バイト)。毎回作ると遅く、大きさはほとんど変わらない
+    private const int Triples = 2;                // 「並び + 1 文字 + 同じ距離」を試す、長いほうからの候補の数
 
     // 64 = 1 ビット。学習の式は、本体の Flag と同じ。
     private static readonly ushort[] s_cost = [.. Enumerable.Range(0, 4096).Select(p => (ushort)Math.Round(-Math.Log2((p + 0.5) / 4096) * 64))];
@@ -27,26 +29,28 @@ internal sealed class Parser
     private readonly LzContext _model;
     private readonly ushort[] _zero;
     private readonly byte[] _seen;
-    private readonly MatchFinder _finder;
+    private readonly IMatches _finder;
     private readonly Action<int>? _advance;
     private readonly Node[] _nodes = new Node[Window + 2 * MatchFinder.MaxLength + 8];
     private readonly (int Length, int Distance)[] _found = new (int, int)[MatchFinder.MaxLength + 2];
     private readonly List<Token> _tokens = [];
-    private int _next, _at;
+    private int _next, _at, _refresh;
     private LzState _state;
 
     private readonly int[] _matchLength = new int[Layout.Places * 272], _repLength = new int[Layout.Places * 272];
     private readonly int[] _slot = new int[4 * 64], _near = new int[4 * 128], _align = new int[16];
 
-    public Parser(byte[] data, Tuning tuning, LzContext model, Action<int>? advance)
+    public Parser(byte[] data, Tuning tuning, LzContext model, Action<int>? advance, bool ahead)
     {
         _advance = advance;
         (_data, _tuning, _model) = (data, tuning, model);
         _zero = new ushort[LzContext.FlagCount(tuning)];
         _seen = new byte[_zero.Length];
         Array.Fill(_zero, (ushort)32768);
-        _finder = new MatchFinder(data, Depth);
+        _finder = ahead ? new MatchesAhead(data, Depth) : new MatchFinder(data, Depth);
     }
+
+    public void Dispose() => (_finder as IDisposable)?.Dispose();
 
     public Token Next()
     {
@@ -62,7 +66,12 @@ internal sealed class Parser
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private int Cost(int table, int bit) => s_cost[(bit == 0 ? _zero[table] : 65535 - _zero[table]) >> 4];
+    private int Cost(int table, int bit)
+    {
+        // 一番多く呼ばれる所なので、範囲の検査を省く。表の番号は、この型の中だけで決まる。
+        int zero = Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(_zero), table);
+        return Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(s_cost), (bit == 0 ? zero : 65535 - zero) >> 4);
+    }
 
     private int TreeCost(int table, int bits, int value)
     {
@@ -158,7 +167,7 @@ internal sealed class Parser
     /// <summary>しばらく先までの一番短い書き方を決め、その分の見積もりを学習で更新する。</summary>
     private void Plan()
     {
-        Prepare();
+        if (_at >= _refresh) { Prepare(); _refresh = _at + Refresh; }
         Node[] nodes = _nodes;
         ref byte d = ref MemoryMarshal.GetArrayDataReference(_data);
         nodes[0] = new Node { Cost = 0, State = _state };
@@ -211,8 +220,14 @@ internal sealed class Parser
                 for (int k = 0; k < count; k++)
                 {
                     var (length, distance) = _found[k];
-                    for (; l <= length; l++) Offer(i + l, b + _matchLength[place * 272 + l - 2] + DistanceCost(l, distance), i, l, distance + 4);
-                    if (length >= 2) Triple(ref reach, i, at, s, length, distance + 4, distance, b + _matchLength[place * 272 + length - 2] + DistanceCost(length, distance));
+                    for (; l <= length && l < 5; l++) Offer(i + l, b + _matchLength[place * 272 + l - 2] + DistanceCost(l, distance), i, l, distance + 4);
+                    if (l <= length)
+                    {
+                        int far = b + DistanceCost(5, distance);         // 長さが 5 以上なら、距離の値段は同じ
+                        var prices = _matchLength.AsSpan(place * 272, 272);
+                        for (; l <= length; l++) Offer(i + l, far + prices[l - 2], i, l, distance + 4);
+                    }
+                    if (k >= count - Triples) Triple(ref reach, i, at, s, length, distance + 4, distance, b + _matchLength[place * 272 + length - 2] + DistanceCost(length, distance));
                 }
             }
         }
