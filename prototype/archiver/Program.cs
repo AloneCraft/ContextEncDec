@@ -8,17 +8,23 @@ try
     {
         case ["pack", var target, var source]:
             Archive.Pack(target, source);
-            Console.WriteLine($"{new FileInfo(target).Length:N0} バイト、{clock.Elapsed.TotalSeconds:F1} 秒");
+            Console.WriteLine($"{new FileInfo(target).Length:N0} バイト、{clock.Elapsed.TotalSeconds:F2} 秒");
             return 0;
         case ["list", var archive]:
-            foreach (var e in Archive.List(archive)) Console.WriteLine($"{e.Size,14:N0}  {new DateTime(e.Modified * 10_000_000, DateTimeKind.Utc):yyyy-MM-dd HH:mm:ss}  {e.Kind,-6}  {e.Path}");
+            var index = Archive.List(archive);
+            foreach (var e in index.Entries) Console.WriteLine($"{e.Size,14:N0}  {e.Path}");
+            foreach (var g in index.Blocks.GroupBy(b => b.Method)) Console.WriteLine($"[{g.Key}] {g.Count()} 区切り、{g.Sum(b => (long)b.Size):N0} → {g.Sum(b => (long)b.Packed):N0} バイト");
             return 0;
         case ["unpack", var archive, var folder]:
             Archive.Unpack(archive, folder);
-            Console.WriteLine($"取り出しました。{clock.Elapsed.TotalSeconds:F1} 秒");
+            Console.WriteLine($"取り出しました。{clock.Elapsed.TotalSeconds:F2} 秒");
+            return 0;
+        case ["unpack", var archive, var folder, var only]:
+            Archive.Unpack(archive, folder, only);
+            Console.WriteLine($"取り出しました。{clock.Elapsed.TotalSeconds:F2} 秒");
             return 0;
         default:
-            Console.Error.WriteLine("使い方: archiver pack <書庫> <ファイルかフォルダー> | list <書庫> | unpack <書庫> <フォルダー>");
+            Console.Error.WriteLine("使い方: archiver pack <書庫> <ファイルかフォルダー> | list <書庫> | unpack <書庫> <フォルダー> [取り出す 1 ファイル]");
             return 2;
     }
 }
