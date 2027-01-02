@@ -1,0 +1,46 @@
+name: アーカイバ
+
+# Windows 版のアーカイバを、本物の Windows で組み立てて試す。できた exe は、実行結果のページから取れる。公開はしない。
+on:
+  push:
+    paths: [apps/Archiver/**, src/ContextEncDec/**, .github/workflows/archiver.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: archiver-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: 組み立てと試験 (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
+      - name: 中身の試験
+        run: dotnet test apps/Archiver/Tests -c Release -- RunConfiguration.TreatNoTestsAsError=true
+      - name: 1 個の exe にする
+        run: dotnet publish apps/Archiver/Windows -c Release -r win-x64 -o out
+      - name: エクスプローラーから使う試験
+        shell: powershell
+        run: ./apps/Archiver/Tests/Test-Windows.ps1 -Exe out/ContextArchiver.exe -Pictures pictures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: 画面
+          path: pictures
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ContextArchiver
+          path: out/ContextArchiver.exe

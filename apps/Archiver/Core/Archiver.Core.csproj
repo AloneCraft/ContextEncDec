@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>ContextEncDec.Archiver</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="System.IO.Hashing" Version="10.0.0" />
+    <ProjectReference Include="../../../src/ContextEncDec/ContextEncDec.csproj" />
+    <InternalsVisibleTo Include="Archiver.Tests" />
+  </ItemGroup>
+</Project>
