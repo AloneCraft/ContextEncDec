@@ -120,7 +120,7 @@ internal sealed class MainForm : Form
     {
         string key = item.IsFolder ? "/" : Path.GetExtension(item.Name).ToLowerInvariant();
         if (!_icons.Images.ContainsKey(key)) _icons.Images.Add(key, ShellIcon.Get(key));
-        var time = new DateTime(Math.Clamp(item.Modified, 0, 315_537_897_599) * 10_000_000, DateTimeKind.Utc).ToLocalTime();
+        var time = new DateTime(Math.Clamp(item.Modified, 0, DateTime.MaxValue.Ticks), DateTimeKind.Utc).ToLocalTime();
         return new ListViewItem([item.Name, Bytes(item.Size), time.ToString("yyyy/MM/dd HH:mm")]) { ImageKey = key };
     }
 
@@ -137,7 +137,7 @@ internal sealed class MainForm : Form
         _all.Enabled = open;
         _some.Enabled = _list.SelectedIndices.Count > 0;
         _place.Text = open ? "/" + _folder : "";
-        _register.Text = Installer.IsInstalled ? "右クリックから外す" : "右クリックに登録";
+        _register.Text = !Installer.IsInstalled ? "右クリックに登録" : Installer.IsOtherVersion ? "右クリックの登録を更新" : "右クリックから外す";
         if (!open) { _status.Text = "書庫を開いていません"; return; }
         long size = _index!.Blocks.Sum(b => (long)b.Size), packed = _index.Blocks.Sum(b => (long)b.Packed);
         string ratio = size > 0 ? $"(元の {(double)packed / size:P0})" : "";
@@ -183,7 +183,7 @@ internal sealed class MainForm : Form
                 }
                 return last;
             }
-            finally { if (Directory.Exists(work)) Directory.Delete(work, true); }
+            finally { Archive.DeleteWork(work); }
         });
         if (made != null) Reveal(made);
     }
@@ -210,7 +210,7 @@ internal sealed class MainForm : Form
 
     private void ToggleRegister() => Try("登録を変えられませんでした。", () =>
     {
-        if (Installer.IsInstalled) Installer.Uninstall();
+        if (Installer.IsInstalled && !Installer.IsOtherVersion) Installer.Uninstall();
         else { Installer.Install(); Messages.Info(this, "エクスプローラーに登録しました。", Installer.HowToFind); }
         ShowState();
     });
@@ -257,7 +257,7 @@ internal sealed class MainForm : Form
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
         base.OnFormClosed(e);
-        try { if (Directory.Exists(_temporary)) Directory.Delete(_temporary, true); }
+        try { Archive.DeleteWork(_temporary); }
         catch (Exception x) when (x is IOException or UnauthorizedAccessException) { }     // まだ開いているファイルは、Windows の一時フォルダーの掃除に任せる
     }
 }

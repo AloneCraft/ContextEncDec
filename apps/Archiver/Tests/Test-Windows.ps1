@@ -109,6 +109,21 @@ try {
     $p.CloseMainWindow() | Out-Null
     $p.WaitForExit(10000) | Out-Null
 
+    Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ContextArchiver' DisplayVersion '0.1.0'
+    $p = Start-Process $Exe -PassThru
+    Start-Sleep 4
+    Look $p @($buttons | ForEach-Object { $_ -replace '右クリックから外す', '右クリックの登録を更新' }) | Out-Null
+    $p.CloseMainWindow() | Out-Null
+    $p.WaitForExit(10000) | Out-Null
+
+    Get-ChildItem (Join-Path $PSScriptRoot 'Formats') -Filter '*-混合.ced' | ForEach-Object {
+        $folder = (New-Item -ItemType Directory (Join-Path $root $_.BaseName)).FullName
+        Copy-Item $_.FullName $folder
+        $shell.Namespace($folder).ParseName($_.Name).InvokeVerb('unpack')
+        Check (WaitFor { Test-Path "$folder\混ざったもの\売上.csv" }) "前の版の書庫を右クリックで展開する ($($_.Name))"
+        WaitQuiet
+    }
+
     [IO.File]::WriteAllBytes("$box\壊れた.ced", [byte[]](1..100))
     $p = Start-Process $Exe "--unpack `"$box\壊れた.ced`"" -PassThru
     Start-Sleep 5

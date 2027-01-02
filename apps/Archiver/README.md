@@ -1,8 +1,10 @@
 # Context Archiver
 
-ContextEncDec を使った、Windows 用のアーカイバ(0.1)。7z と同じくらいの大きさと展開の速さを目指す。ライブラリのパッケージには含まない。
+ContextEncDec を使った、Windows 用のアーカイバ(0.2)。7z と同じくらいの大きさと展開の速さを目指す。ライブラリのパッケージには含まない。
 
-**書庫 (.ced) の形式は、まだ変わることがある。** 大事なファイルは、元も残しておく。
+**書庫 (.ced) の形式は、0.2 で固めた。** 0.2 と 0.1 で作った書庫は、後の版でも読めるようにする。0.1 では、0.2 の書庫を開けない。決まりは [FORMAT.md](FORMAT.md) にある。
+
+前の版から変えるときは、新しい exe を開いて「右クリックの登録を更新」を押す。
 
 ## 使う
 
@@ -12,11 +14,13 @@ ContextEncDec を使った、Windows 用のアーカイバ(0.1)。7z と同じ�
 
 Windows 11 では、右クリックの「その他のオプションを確認」の中に出る。Shift を押しながら右クリックすると、すぐ出る。
 
-exe は、GitHub の「Actions」→「アーカイバ」の実行結果から取れる。署名していないので、初回に Windows の警告が出る。自分で作るときは次のとおり。
+exe は、[リリース](https://github.com/AloneCraft/ContextEncDec/releases)の「Context Archiver」から取れる。署名していないので、初回に Windows の警告が出る。自分で作るときは次のとおり。
 
 ```powershell
 dotnet publish apps/Archiver/Windows -c Release -r win-x64 -o out
 ```
+
+版を出すときは、`Directory.Build.props` の `Version` を上げ、`RELEASE.md` を書き換えて `main` に入れる。試験に合格すると、自動でリリースができる。
 
 取り除くには、「右クリックから外す」を押すか、Windows の設定のアプリ一覧から消す。
 
@@ -79,5 +83,5 @@ dotnet run -c Release --project apps/Archiver/Cli -- unpack 書庫.ced 出力先
 
 - Windows 11 の新しい右クリックメニューへの直接の表示。署名したパッケージが要る。
 - 書庫の中身をエクスプローラーへドラッグして取り出すこと、書庫への追加と削除。
-- 属性(隠し、読取り専用)、暗号化、分割。リンクは入れず、入れなかったことを知らせる。
+- 暗号化、分割。リンクは入れず、入れなかったことを知らせる。
 - 100 個を超えるファイルを一度に選んだ右クリック。フォルダーごと圧縮するか、画面に落とす。

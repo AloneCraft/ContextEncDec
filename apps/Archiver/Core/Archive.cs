@@ -3,7 +3,7 @@ using System.IO.Hashing;
 namespace ContextEncDec.Archiver;
 
 /// <summary>
-/// 書庫を作る、一覧を見る、取り出す。並びは「一覧の Stream、区切り 1、区切り 2、…」。
+/// 書庫を作る、一覧を見る、取り出す。並びは「見出し、一覧、区切り 1、区切り 2、…」(FORMAT.md)。
 /// 区切りは独立しているので、同時に展開でき、1 ファイルだけなら要る区切りだけを読む。
 /// </summary>
 public static class Archive
@@ -12,7 +12,7 @@ public static class Archive
 
     private sealed record Packed(Block Block, byte[] Bytes);
 
-    private sealed record Source(string File, string Path, ContentKind Kind, long Size);
+    private sealed record Source(string File, string Path, ContentKind Kind, long Size, long Modified, EntryAttributes Attributes);
 
     /// <summary>同時に縮める区切りの数。1 区切りで 400 MB ほど使うので、メモリからも上限を決める。</summary>
     private static int Workers => (int)Math.Clamp(GC.GetGCMemoryInfo().TotalAvailableMemoryBytes / 3 / (400L << 20), 1, Environment.ProcessorCount);
@@ -49,11 +49,11 @@ public static class Archive
                     foreach (var p in packed) { blocks.Add(p.Block); work.Write(p.Bytes); }
                 }
                 using var output = new FileStream(part, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 1 << 16);
-                Write(output, new Index(entries, blocks), new IndexContext());
+                Format.WriteHead(output, new Index(entries, blocks));
                 work.Position = 0;
                 work.CopyTo(output);
                 output.Position = 0;
-                if (!ReadIndex(output).Entries.SequenceEqual(entries)) throw new InvalidDataException("一覧を正しく書けませんでした。");
+                if (!Format.ReadHead(output).Entries.SequenceEqual(entries)) throw new InvalidDataException("一覧を正しく書けませんでした。");
                 output.Flush(flushToDisk: true);
             }
             cancel.ThrowIfCancellationRequested();
@@ -87,16 +87,38 @@ public static class Archive
             if (!names.Add(path)) throw new IOException($"同じ名前のものが 2 つあります: {path}");
             if (info is not DirectoryInfo folder)
             {
-                files.Add(new(info.FullName, path, Detect(info.FullName), ((FileInfo)info).Length));
+                files.Add(new(info.FullName, path, Detect(info.FullName), ((FileInfo)info).Length, info.LastWriteTimeUtc.Ticks, AttributesOf(info)));
                 return;
             }
-            bool empty = true;
-            foreach (var child in folder.EnumerateFileSystemInfos("*", all)) { empty = false; Visit(child, $"{path}/{child.Name}"); }
-            if (empty) entries.Add(new Entry(path + "/", 0, Seconds(folder.LastWriteTimeUtc), 0));
+            entries.Add(new Entry(path + "/", 0, folder.LastWriteTimeUtc.Ticks, 0, AttributesOf(folder)));
+            foreach (var child in folder.EnumerateFileSystemInfos("*", all)) Visit(child, $"{path}/{child.Name}");
         }
     }
 
-    private static long Seconds(DateTime time) => time.Ticks / 10_000_000;
+    private static EntryAttributes AttributesOf(FileSystemInfo info)
+    {
+        if (!OperatingSystem.IsWindows()) return 0;
+        var a = info.Attributes;
+        return ((a & FileAttributes.ReadOnly) != 0 ? EntryAttributes.ReadOnly : 0) | ((a & FileAttributes.Hidden) != 0 ? EntryAttributes.Hidden : 0) | ((a & FileAttributes.System) != 0 ? EntryAttributes.System : 0);
+    }
+
+    /// <summary>更新日時と属性を戻す。属性は最後。読取り専用にした後では、日時を変えられない。</summary>
+    private static void Restore(FileSystemInfo info, Entry entry)
+    {
+        if (entry.Modified > 504_911_232_000_000_000 && entry.Modified < DateTime.MaxValue.Ticks) info.LastWriteTimeUtc = new DateTime(entry.Modified, DateTimeKind.Utc);     // 1601 年より前は、Windows で表せない
+        if (!OperatingSystem.IsWindows() || entry.Attributes == 0) return;
+        info.Attributes |= ((entry.Attributes & EntryAttributes.ReadOnly) != 0 ? FileAttributes.ReadOnly : 0) | ((entry.Attributes & EntryAttributes.Hidden) != 0 ? FileAttributes.Hidden : 0) | ((entry.Attributes & EntryAttributes.System) != 0 ? FileAttributes.System : 0);
+    }
+
+    /// <summary>自分で作った作業用のフォルダーを消す。読取り専用のファイルが入っていても消せるようにする。</summary>
+    public static void DeleteWork(string folder)
+    {
+        if (!Directory.Exists(folder)) return;
+        if (OperatingSystem.IsWindows())
+            foreach (var info in new DirectoryInfo(folder).EnumerateFileSystemInfos("*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = 0 }))
+                if ((info.Attributes & FileAttributes.ReadOnly) != 0) info.Attributes &= ~FileAttributes.ReadOnly;
+        Directory.Delete(folder, recursive: true);
+    }
 
     private static FileStream Open(string file) => new(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1 << 16);
 
@@ -119,7 +141,7 @@ public static class Archive
                     size += n;
                     if (filled == BlockBytes) { yield return (group.Key, block); block = new byte[BlockBytes]; filled = 0; }
                 }
-                entries.Add(new Entry(source.Path, size, Seconds(File.GetLastWriteTimeUtc(source.File)), crc.GetCurrentHashAsUInt32()));
+                entries.Add(new Entry(source.Path, size, source.Modified, crc.GetCurrentHashAsUInt32(), source.Attributes));
             }
             if (filled > 0) yield return (group.Key, block[..filled]);
         }
@@ -174,6 +196,7 @@ public static class Archive
         return data.Length == block.Size ? data : throw new InvalidDataException("区切りの大きさが違います。");
     }
 
+    /// <summary>縮め方ごとの手がかり。書庫の形式の一部なので、変えずに、新しい縮め方を足す。</summary>
     private static LzContext Model(Method method, Action<int>? advance = null) => new(method switch
     {
         Method.Text => new Tuning(PreviousBits: 4, PlaceBits: 0),
@@ -188,7 +211,7 @@ public static class Archive
         writer.Complete();
     }
 
-    private static T Read<T>(Stream input, ContextModel<T> model)
+    internal static T Read<T>(Stream input, ContextModel<T> model)
     {
         var reader = new ContextStreamReader<T>(input, model);
         var values = new List<T>();
@@ -200,24 +223,7 @@ public static class Archive
     public static Index List(string archive)
     {
         using var input = File.OpenRead(archive);
-        return ReadIndex(input);
-    }
-
-    /// <summary>一覧を読み、名前と大きさをすべて確かめる。1 つでもおかしければ、何も取り出さずにやめる。</summary>
-    private static Index ReadIndex(Stream input)
-    {
-        var index = Read(input, new IndexContext());
-        Int128 files = 0, blocks = 0, packed = 0;
-        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var e in index.Entries)
-        {
-            if (!Names.IsValid(e.Path) || e.Path.EndsWith('/') && e.Size != 0) throw new InvalidDataException($"使えない名前です: {e.Path}");
-            if (!names.Add(e.Path.TrimEnd('/'))) throw new InvalidDataException($"同じ名前のファイルが 2 つあります: {e.Path}");
-            files += e.Size;
-        }
-        foreach (var b in index.Blocks) { blocks += b.Size; packed += b.Packed; if (b.Size == 0) throw new InvalidDataException("空の区切りがあります。"); }
-        if (files != blocks || packed != input.Length - input.Position) throw new InvalidDataException("一覧と中身の大きさが合いません。");
-        return index;
+        return Format.ReadHead(input);
     }
 
     /// <summary>取り出す。<paramref name="only"/> を渡すと、選んだファイルだけを、要る区切りだけ読んで取り出す。</summary>
@@ -225,7 +231,7 @@ public static class Archive
     {
         string root = Path.GetFullPath(folder);
         using var input = File.OpenRead(archive);
-        var index = ReadIndex(input);
+        var index = Format.ReadHead(input);
         byte[]? mark = WebMark.Read(archive);
 
         var wanted = new List<(Entry Entry, string Target, long Start)>();
@@ -290,8 +296,10 @@ public static class Archive
                 }
             }
             WebMark.Write(target, mark);
-            if (entry.Modified is > 50_491_123_200 and < 315_537_897_600) File.SetLastWriteTimeUtc(target, new DateTime(entry.Modified * 10_000_000, DateTimeKind.Utc));     // 1601 年より前は、Windows で表せない
+            Restore(new FileInfo(target), entry);
         }
+        // フォルダーの日時は、中にファイルを作ると変わるので、最後に内側から戻す。
+        foreach (var (entry, target, _) in Enumerable.Reverse(wanted)) if (entry.Path.EndsWith('/')) Restore(new DirectoryInfo(target), entry);
         progress?.Report(new(1, "終わりました"));
 
         long? FirstWithContent(int i)
@@ -321,7 +329,7 @@ public static class Archive
             if (folder) Directory.Move(from, target); else File.Move(from, target);
             return target;
         }
-        finally { if (Directory.Exists(work)) Directory.Delete(work, recursive: true); }
+        finally { DeleteWork(work); }
     }
 
     private static IEnumerable<(long Start, byte[] Data)> Blocks(FileStream input, List<(Block Block, long Start, long Offset)> blocks, CancellationToken cancel)

@@ -1,6 +1,8 @@
 name: アーカイバ
 
-# Windows 版のアーカイバを、本物の Windows で組み立てて試す。できた exe は、実行結果のページから取れる。公開はしない。
+# Windows 版のアーカイバを、本物の Windows で組み立てて試す。できた exe は、実行結果のページから取れる。
+# main では、試験に合格した後、apps/Archiver/Directory.Build.props の Version のリリースがまだなければ作る。
+# タグは archiver-v0.0.0 の形。ライブラリの v0.0.0 とは別で、「最新のリリース」にもしない。
 on:
   push:
     paths: [apps/Archiver/**, src/ContextEncDec/**, .github/workflows/archiver.yml]
@@ -11,7 +13,7 @@ permissions:
 
 concurrency:
   group: archiver-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   windows:
@@ -44,3 +46,34 @@ jobs:
         with:
           name: ContextArchiver
           path: out/ContextArchiver.exe
+
+  release:
+    name: リリース
+    needs: windows
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write   # リリースとタグを作る
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: ContextArchiver
+          path: out
+      - name: まだなければリリースを作る
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          version=$(sed -n 's|.*<Version>\(.*\)</Version>.*|\1|p' apps/Archiver/Directory.Build.props)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::版が読めません: $version"; exit 1; }
+          tag="archiver-v$version"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "::notice::$tag はもうあるので、作りません。"
+            exit 0
+          fi
+          gh release create "$tag" out/ContextArchiver.exe --target "$GITHUB_SHA" --latest=false \
+            --title "Context Archiver $version" --notes-file apps/Archiver/RELEASE.md
