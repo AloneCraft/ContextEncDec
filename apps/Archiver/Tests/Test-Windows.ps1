@@ -2,7 +2,7 @@
 # 今のユーザーの登録を書き換えるので、ふだん使う PC では、終わった後に登録し直す。
 param([Parameter(Mandatory)][string]$Exe, [Parameter(Mandatory)][string]$Pictures)
 $ErrorActionPreference = 'Stop'
-Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
 Add-Type -Namespace Native -Name Window -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);'
 $Exe = (Resolve-Path $Exe).Path
 New-Item -ItemType Directory -Force $Pictures | Out-Null
@@ -26,6 +26,22 @@ function WaitFor([scriptblock]$ready, [int]$seconds = 60) {
 function WaitQuiet { WaitFor { !(Get-Process ContextArchiver -ErrorAction SilentlyContinue) } | Out-Null }
 function Run([string[]]$list) { $p = Start-Process $script:Exe $list -PassThru; if (!$p.WaitForExit(60000)) { Take '止まった'; $p.Kill(); throw "終わりません: $list" }; $p.ExitCode }
 function Hashes([string]$folder) { Get-ChildItem $folder -Recurse -File | ForEach-Object { $_.FullName.Substring($folder.Length) + ' ' + (Get-FileHash $_.FullName).Hash } | Sort-Object }
+
+# 画面の部品の名前と場所を読み、窓からはみ出したり重なったりしていないか確かめる。
+function Look([Diagnostics.Process]$p, [string[]]$buttons) {
+    $p.Refresh()
+    $window = [Windows.Automation.AutomationElement]::FromHandle($p.MainWindowHandle)
+    $all = @($window.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition))
+    $frame = $window.Current.BoundingRectangle
+    $found = @($all | Where-Object { $_.Current.ControlType.ProgrammaticName -eq 'ControlType.Button' -and $_.Current.FrameworkId -eq 'WinForm' -and !$_.Current.IsOffscreen })
+    foreach ($b in $found) { Write-Host "  ボタン [$($b.Current.Name)] $($b.Current.BoundingRectangle) 使える=$($b.Current.IsEnabled)" }
+    Check (!(Compare-Object $buttons @($found | ForEach-Object { $_.Current.Name }))) 'ボタンがそろっている'
+    Check (@($found | Where-Object { !$frame.Contains($_.Current.BoundingRectangle) }).Count -eq 0) 'ボタンが窓からはみ出さない'
+    $over = 0
+    for ($i = 0; $i -lt $found.Count; $i++) { for ($k = $i + 1; $k -lt $found.Count; $k++) { if ($found[$i].Current.BoundingRectangle.IntersectsWith($found[$k].Current.BoundingRectangle)) { $over++ } } }
+    Check ($over -eq 0) 'ボタンが重ならない'
+    $all | Where-Object { $_.Current.ControlType.ProgrammaticName -in 'ControlType.Text', 'ControlType.ListItem', 'ControlType.DataItem' } | ForEach-Object { Write-Host "  文字 [$($_.Current.Name)] $($_.Current.BoundingRectangle)"; $_.Current.Name }
+}
 
 try {
     $box = Join-Path $root '箱'
@@ -75,15 +91,21 @@ try {
     Start-Sleep 2
     [Native.Window]::SetForegroundWindow($p.MainWindowHandle) | Out-Null
     Take '1 一覧'
+    $buttons = '上へ', '開く...', '圧縮...', 'すべて展開', '選んだものを取り出す...', '右クリックから外す'
+    $texts = @(Look $p $buttons)
+    Check ($texts -contains '資料') '一番上のフォルダーが一覧に出る'
     [Windows.Forms.SendKeys]::SendWait('{ENTER}')
     Start-Sleep 1
     Take '2 フォルダーの中'
+    $texts = @(Look $p $buttons)
+    Check (($texts -contains '売上.csv') -and ($texts -contains '写真') -and ($texts -contains '空')) 'Enter でフォルダーの中へ入る'
     $p.CloseMainWindow() | Out-Null
     Check ($p.WaitForExit(10000)) '一覧画面が閉じる'
 
     $p = Start-Process $Exe -PassThru
     Start-Sleep 4
     Take '3 何も開いていない'
+    Look $p $buttons | Out-Null
     $p.CloseMainWindow() | Out-Null
     $p.WaitForExit(10000) | Out-Null
 
