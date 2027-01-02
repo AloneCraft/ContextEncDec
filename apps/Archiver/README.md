@@ -14,11 +14,13 @@ ContextEncDec を使った、Windows 用のアーカイバ(0.2)。7z と同じ�
 
 Windows 11 では、右クリックの「その他のオプションを確認」の中に出る。Shift を押しながら右クリックすると、すぐ出る。
 
-exe は、GitHub の「Actions」→「アーカイバ」の実行結果から取れる。署名していないので、初回に Windows の警告が出る。自分で作るときは次のとおり。
+exe は、[リリース](https://github.com/AloneCraft/ContextEncDec/releases)の「Context Archiver」から取れる。署名していないので、初回に Windows の警告が出る。自分で作るときは次のとおり。
 
 ```powershell
 dotnet publish apps/Archiver/Windows -c Release -r win-x64 -o out
 ```
+
+版を出すときは、`Directory.Build.props` の `Version` を上げ、`RELEASE.md` を書き換えて `main` に入れる。試験に合格すると、自動でリリースができる。
 
 取り除くには、「右クリックから外す」を押すか、Windows の設定のアプリ一覧から消す。
 
