@@ -20,6 +20,14 @@ internal static partial class Installer
         get { using var key = Registry.CurrentUser.OpenSubKey($@"{Classes}\{Type}\shell\open\command"); return key != null; }
     }
 
+    private static string Version => Application.ProductVersion.Split('+')[0];
+
+    /// <summary>右クリックから使う側が、今動いているものと違う版か。新しい exe を開いたときに、更新を勧める。</summary>
+    public static bool IsOtherVersion
+    {
+        get { using var key = Registry.CurrentUser.OpenSubKey(Programs); return key?.GetValue("DisplayVersion") as string != Version; }
+    }
+
     /// <summary>配った 1 個の exe なら、決まった場所へ写してから登録する。元の exe を消したり動かしたりしても使える。</summary>
     public static void Install()
     {
@@ -58,7 +66,7 @@ internal static partial class Installer
             Set($@"{Classes}\{target}\shell\{Verb}\command", null, $"\"{exe}\" --pack \"%1\"");
         }
         Set(Programs, "DisplayName", "Context Archiver");
-        Set(Programs, "DisplayVersion", Application.ProductVersion.Split('+')[0]);
+        Set(Programs, "DisplayVersion", Version);
         Set(Programs, "Publisher", "AloneCraft");
         Set(Programs, "DisplayIcon", exe);
         Set(Programs, "UninstallString", $"\"{exe}\" --unregister");

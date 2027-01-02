@@ -145,7 +145,7 @@ public sealed class ArchiveTests : IDisposable
     public void 危ない名前は取り出さない(string name)
     {
         Assert.False(Names.IsValid(name));
-        using (var file = File.Create(At("a.ced"))) Archive.Write(file, new Index([new("先.txt", 0, 0, 0), new(name, 0, 0, 0)], []), new IndexContext());
+        using (var file = File.Create(At("a.ced"))) Format.WriteHead(file, new Index([new("先.txt", 0, 0, 0), new(name, 0, 0, 0)], []));
         Assert.Throws<InvalidDataException>(() => Archive.Unpack(At("a.ced"), At("o")));
         Assert.False(Directory.Exists(At("o")));
     }
@@ -157,7 +157,7 @@ public sealed class ArchiveTests : IDisposable
     [Fact]
     public void 大文字と小文字だけ違う名前は重なるとみなす()
     {
-        using (var file = File.Create(At("a.ced"))) Archive.Write(file, new Index([new("a.txt", 0, 0, 0), new("A.TXT", 0, 0, 0)], []), new IndexContext());
+        using (var file = File.Create(At("a.ced"))) Format.WriteHead(file, new Index([new("a.txt", 0, 0, 0), new("A.TXT", 0, 0, 0)], []));
         Assert.Throws<InvalidDataException>(() => Archive.List(At("a.ced")));
     }
 
@@ -200,7 +200,7 @@ public sealed class ArchiveTests : IDisposable
     public void ファイルが多くても一覧を読める()
     {
         var entries = Enumerable.Range(0, 200_000).Select(i => new Entry($"フォルダー{i / 100}/ファイル {i}.txt", 0, i, (uint)i * 2654435761)).ToList();
-        using (var file = File.Create(At("a.ced"))) Archive.Write(file, new Index(entries, []), new IndexContext());
+        using (var file = File.Create(At("a.ced"))) Format.WriteHead(file, new Index(entries, []));
         Assert.Equal(entries, Archive.List(At("a.ced")).Entries);
     }
 
@@ -212,7 +212,7 @@ public sealed class ArchiveTests : IDisposable
         catch (IOException) { return; }                   // Windows で、リンクを作る権限がないとき
         catch (UnauthorizedAccessException) { return; }
         Assert.Equal([At("元", "輪")], Archive.Pack(At("a.ced"), [At("元")]));
-        Assert.Single(Archive.List(At("a.ced")).Entries);
+        Assert.Equal(["元/", "元/a.txt"], Archive.List(At("a.ced")).Entries.Select(e => e.Path));
     }
 
     [Fact]
