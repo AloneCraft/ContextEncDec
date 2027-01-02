@@ -33,13 +33,15 @@ internal sealed class LzContext : ContextModel<byte[]>
     private readonly IntModel _length;
     private readonly FlagModel _bits;
     private readonly Action<int>? _advance;
+    private readonly bool _ahead;
     private Parser? _shadow;                                     // 見積もり用の表だけを動かすとき
 
     /// <param name="tuning">手がかりの選び方。</param>
     /// <param name="advance">書く側で、進んだバイト数を受け取る。</param>
-    public LzContext(Tuning tuning, Action<int>? advance = null)
+    /// <param name="ahead">書く側で、並びを探す仕事を別のスレッドに任せる。結果は変わらない。</param>
+    public LzContext(Tuning tuning, Action<int>? advance = null, bool ahead = false)
     {
-        _advance = advance;
+        (_advance, _ahead) = (advance, ahead);
         _tuning = tuning;
         _length = Integer();
         _bits = Flag(FlagCount(tuning));
@@ -54,7 +56,7 @@ internal sealed class LzContext : ContextModel<byte[]>
         c.ReserveBytes((long)size);
         int length = (int)size;
         byte[] data = TC.IsDecoding ? GC.AllocateUninitializedArray<byte>(length) : v;
-        var parser = TC.IsDecoding ? null : new Parser(data, _tuning, this, _advance);
+        using var parser = TC.IsDecoding ? null : new Parser(data, _tuning, this, _advance, _ahead);
 
         var s = new LzState();
         for (int at = 0; at < length;) at += Token(ref c, data, at, ref s, TC.IsDecoding ? default : parser!.Next());

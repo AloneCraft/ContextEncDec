@@ -14,8 +14,8 @@ public static class Archive
 
     private sealed record Source(string File, string Path, ContentKind Kind, long Size, long Modified, EntryAttributes Attributes);
 
-    /// <summary>同時に縮める区切りの数。1 区切りで 400 MB ほど使うので、メモリからも上限を決める。</summary>
-    private static int Workers => (int)Math.Clamp(GC.GetGCMemoryInfo().TotalAvailableMemoryBytes / 3 / (400L << 20), 1, Environment.ProcessorCount);
+    /// <summary>同時に縮める区切りの数。1 区切りで 250 MB ほど使うので、メモリからも上限を決める。</summary>
+    private static int Workers => (int)Math.Clamp(GC.GetGCMemoryInfo().TotalAvailableMemoryBytes / 3 / (250L << 20), 1, Environment.ProcessorCount);
 
     /// <summary>選んだファイルとフォルダーを 1 つの書庫にする。途中でやめたら、作りかけは残さない。</summary>
     /// <returns>入れなかったリンクの一覧。</returns>
@@ -41,12 +41,31 @@ public static class Archive
             var blocks = new List<Block>();
             using (var work = new FileStream(body, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 1 << 16))
             {
+                // 先頭の区切りから順に書きながら、空いた分だけ次の区切りを始める。
                 int workers = Workers;
-                foreach (var batch in Split(order, entries).Chunk(workers))
+                long count = order.GroupBy(x => x.Kind).Sum(g => (g.Sum(x => x.Size) + BlockBytes - 1) / BlockBytes);
+                bool ahead = Math.Min(workers, count) * 2 <= Environment.ProcessorCount;
+                var running = new Queue<Task<Packed>>();
+                try
                 {
-                    var packed = new Packed[batch.Length];
-                    Meter.Parallel(batch.Length, workers, i => packed[i] = Compress(batch[i].Data, batch[i].Kind, meter));
-                    foreach (var p in packed) { blocks.Add(p.Block); work.Write(p.Bytes); }
+                    foreach (var (kind, data) in Split(order, entries))
+                    {
+                        while (running.Count(t => !t.IsCompleted) >= workers || running.Count >= workers * 4) Put();
+                        running.Enqueue(Task.Factory.StartNew(() => Compress(data, kind, ahead, meter), TaskCreationOptions.LongRunning));
+                    }
+                    while (running.Count > 0) Put();
+                }
+                catch
+                {
+                    meter.Stop();                        // ほかの区切りも止めてから、片付ける
+                    foreach (var t in running) try { t.Wait(CancellationToken.None); } catch (AggregateException) { }
+                    throw;
+                }
+                void Put()
+                {
+                    var packed = running.Dequeue().GetAwaiter().GetResult();
+                    blocks.Add(packed.Block);
+                    work.Write(packed.Bytes);
                 }
                 using var output = new FileStream(part, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 1 << 16);
                 Format.WriteHead(output, new Index(entries, blocks));
@@ -155,21 +174,40 @@ public static class Archive
         _ => [Method.Binary],
     };
 
-    /// <summary>種類に合う縮め方を試し、一番小さいものを選ぶ。縮まなければ、そのまま入れる。</summary>
-    private static Packed Compress(byte[] data, ContentKind kind, Meter meter)
+    /// <summary>種類に合う縮め方のうち、小さくなるものを選ぶ。縮まなければ、そのまま入れる。</summary>
+    private static Packed Compress(byte[] data, ContentKind kind, bool ahead, Meter meter)
     {
         var tries = Tries(kind);
         var stored = new Packed(new Block(Method.Stored, data.Length, data.Length), data);
         if (!LooksPackable(data)) { meter.Add((long)data.Length * tries.Length); return stored; }
+
+        // 大きい区切りでは、全部を試すと時間が倍になる。実行ファイルは専用の縮め方がいつも勝つので決めてしまい、表は一部だけで比べる。
+        if (tries.Length > 1 && data.Length >= SampleBytes * 4)
+        {
+            byte[] sample = kind == ContentKind.Code ? [] : Sample(data);
+            tries = [kind == ContentKind.Code ? Method.Code : tries.MinBy(m => Encode(sample, m, false, _ => meter.Add(0)).Bytes.Length)];
+        }
+        int weight = Tries(kind).Length / tries.Length;
         var results = new Packed[tries.Length];
-        Meter.Parallel(tries.Length, tries.Length, i => results[i] = Encode(data, tries[i], meter));
+        Meter.Parallel(tries.Length, ahead ? tries.Length : 1, i => results[i] = Encode(data, tries[i], ahead, n => meter.Add((long)n * weight)));
         var best = results.Append(stored).MinBy(p => p.Bytes.Length)!;
         // 元に戻せない書庫を作らないよう、その場で展開して比べる。展開は速いので、かかる時間は少し。
         if (best != stored && !Decode(best.Block, best.Bytes).AsSpan().SequenceEqual(data)) throw new InvalidDataException("圧縮した中身が元に戻りません。");
         return best;
     }
 
-    private static Packed Encode(byte[] data, Method method, Meter meter)
+    private const int SampleBytes = 1 << 20;
+
+    /// <summary>離れた 4 か所から、続きを少しずつ集める。</summary>
+    private static byte[] Sample(byte[] data)
+    {
+        const int Piece = SampleBytes / 4;
+        var sample = new byte[SampleBytes];
+        for (int i = 0; i < 4; i++) data.AsSpan((int)((long)(data.Length - Piece) * (2 * i + 1) / 8), Piece).CopyTo(sample.AsSpan(i * Piece));
+        return sample;
+    }
+
+    private static Packed Encode(byte[] data, Method method, bool ahead, Action<int> advance)
     {
         byte[] body = method switch
         {
@@ -178,7 +216,7 @@ public static class Archive
             _ => data,
         };
         var output = new MemoryStream();
-        Write(output, body, Model(method, n => meter.Add(n)));
+        Write(output, body, Model(method, advance, ahead));
         return new Packed(new Block(method, data.Length, (int)output.Length), output.ToArray());
     }
 
@@ -197,12 +235,12 @@ public static class Archive
     }
 
     /// <summary>縮め方ごとの手がかり。書庫の形式の一部なので、変えずに、新しい縮め方を足す。</summary>
-    private static LzContext Model(Method method, Action<int>? advance = null) => new(method switch
+    private static LzContext Model(Method method, Action<int>? advance = null, bool ahead = false) => new(method switch
     {
         Method.Text => new Tuning(PreviousBits: 4, PlaceBits: 0),
         Method.Table => new Tuning(PreviousBits: 8, PlaceBits: 0),
         _ => new Tuning(PreviousBits: 3, PlaceBits: 2),
-    }, advance);
+    }, advance, ahead);
 
     internal static void Write<T>(Stream output, T value, ContextModel<T> model)
     {
@@ -372,7 +410,7 @@ public static class Archive
     /// <summary>名前ではなく中身の先頭から、種類を見分ける。</summary>
     internal static ContentKind Detect(ReadOnlySpan<byte> head)
     {
-        if (head.StartsWith("MZ"u8) || head.StartsWith("\x7f"u8 + "ELF"u8)) return ContentKind.Code;
+        if (Machine.IsX86(head)) return ContentKind.Code;
         if (head.Contains((byte)0)) return ContentKind.Binary;
         int control = 0;
         foreach (byte b in head) if (b < 32 && b is not (9 or 10 or 13)) control++;

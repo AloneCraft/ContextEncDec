@@ -15,9 +15,15 @@ internal sealed class Meter(IProgress<ArchiveProgress>? progress, CancellationTo
 
     public void Start(long total) { _total = Math.Max(1, total); _done = 0; _told = 0; progress?.Report(new(0, Text)); }
 
+    private volatile bool _stopped;
+
+    /// <summary>失敗したとき、まだ動いているほかのスレッドも止める。</summary>
+    public void Stop() => _stopped = true;
+
     public void Add(long count)
     {
         cancel.ThrowIfCancellationRequested();
+        if (_stopped) throw new OperationCanceledException();
         long done = Interlocked.Add(ref _done, count), now = Environment.TickCount64, told = Interlocked.Read(ref _told);
         if (progress == null || now - told < 50 || Interlocked.CompareExchange(ref _told, now, told) != told) return;
         progress.Report(new(Math.Min(1, (double)done / _total), Text));
